@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-06b';
+var BUILD = '2026-12-06c';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -4139,6 +4139,15 @@ A['dlg-ref-save'] = function(el){ var id = el.dataset.id; var m = (testsRoot().d
   S.db.doc(kp).set(kd).then(function(){ toast('Эталон сохранён'); render(); }, function(e){ toast('Не сохранилось: '+((e&&e.message)||'ошибка')); }); };
 tResults = function(){ var h = ORIG_TRESULTS(); var adm = dialogAdmin(); if(!adm) return h; var i = h.indexOf('</header>'); return i<0 ? adm+h : h.slice(0,i+9)+adm+h.slice(i+9); };
 
+
+/* пункт плана «Симулятор Inari» как отдельный тренажёр */
+var ORIG_OPENITEM = openItem;
+openItem = function(id){ var it = itemById(id);
+  if(it && it.inari && !(S.role==='intern' && !isOpen(it))){
+    if(S.role==='intern' && !isDone(it)){ var p = {items:{}}; p.items[it.id] = {status:'done', at:Date.now()}; saveProgress(p); }
+    if(S.role==='intern') openInari({}); else toast('Симулятор открывается у стажёра; для просмотра откройте вкладку «Симулятор».');
+    return; }
+  return ORIG_OPENITEM(id); };
 var ORIG_RELOAD = maybeReload; maybeReload = function(){ if(EX && EX.running) return; ORIG_RELOAD(); };
 window.EXAM = {isExam:isExam, hwAvg:hwAvg};
 })();
