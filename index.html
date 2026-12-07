@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-06c';
+var BUILD = '2026-12-07a';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -3985,6 +3985,7 @@ testPanel = function(t){
   var hw = hwAvg(S.iid);
   return '<section class="card" '+CARD+'><span class="lbl">'+(tt.strict?'Финальный тест':'Задание')+'</span><h2>'+esc(tt.title)+'</h2>'+
     '<p class="muted" style="margin:0">'+tt.questions.length+' вопросов'+(tt.passPts!=null?' · проходной '+String(tt.passPts).replace('.',',')+' из '+tt.questions.length:'')+(tt.minutes?' · '+tt.minutes+' минут':'')+' · попыток: '+Math.max(0,attemptsLeft)+'</p>'+
+    (rec && rec.sc ? '<p style="margin:0">Прошлая попытка: <b class="num">'+(rec.pend&&rec.pend.length?'на проверке':rec.last+'%')+'</b>. В зачёт идёт лучший результат.</p>' : '')+
     (tt.gateHw ? '<p style="margin:0">Средний результат по домашним заданиям: <b class="num">'+(hw==null?'—':hw+'%')+'</b> · для допуска нужно '+tt.gateHw+'%.</p>' : '')+
     rulesHtml(tt)+
     (gate!=null ? '<p class="err" style="margin:0">Нет допуска: средний результат по ДЗ '+gate+'%, нужно '+tt.gateHw+'%. Обратитесь к тренеру.</p>' :
@@ -4026,11 +4027,12 @@ function resultView(tt, rec){
     (st ? '<span class="chip '+st.k+'" style="align-self:flex-start">'+esc(st.t)+'</span>' : '')+
     (rec.pend && rec.pend.length ? '<p class="muted" style="margin:0">Часть открытых ответов проверит тренер — итог обновится.</p>' : '')+
     (tt.strict ? '<p class="muted" style="margin:0">Итоговое решение о допуске принимает тренер.</p>' : '')+rows+
-    '<button class="btn primary" style="align-self:flex-start" type="button" data-act="test-close">Готово</button></section>';
+    (function(){ var left = (tt.attempts||1) - (rec.attempts||0); return left>0 && !tt.strict ? '<p class="small" style="margin:0">Осталось попыток: '+left+'. В зачёт идёт лучший результат.</p><div class="row" style="gap:8px"><button class="btn primary" type="button" data-act="ex-again">Пройти ещё раз</button><button class="btn" type="button" data-act="test-close">Готово</button></div>' : '<button class="btn primary" style="align-self:flex-start" type="button" data-act="test-close">Готово</button>'; })()+'</section>';
 }
 
 /* ---------- действия ---------- */
 Object.assign(A, {
+  'ex-again': function(){ var t = S.ui.test; if(!t) return; S.ui.test = {tid:t.tid, itemId:t.itemId}; S.ui.exAgree = false; render(); window.scrollTo(0,0); },
   'ex-start': function(){ var t = S.ui.test; if(!t) return; var cb = document.getElementById('ex-agree'); if(!(cb && cb.checked)){ toast('Отметьте, что прочитали правила'); return; }
     var tt = test(t.tid); if(gateFail(tt, S.iid)!=null) return; startExam(t.tid, t.itemId); },
   'ex-pick': function(el){ if(!EX) return; EX.answers[EX.order[EX.idx]] = Number(el.dataset.i); render(); },
