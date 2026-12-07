@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-07b';
+var BUILD = '2026-12-07c';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -2137,7 +2137,7 @@ function questionStats(tid, iids){
 }
 function tResults(){
   var mode = S.ui.rmode || 'group';
-  var segs = [['all','Все группы'],['group','Группа'],['att','Присутствие'],['intern','Стажёр'],['surveys','Опросы']];
+  var segs = [['all','Все группы'],['group','Группа'],['att','Присутствие'],['intern','Стажёр'],['hw','Домашние задания'],['surveys','Опросы']];
   var seg = '<div class="seg" role="group" aria-label="Режим">'+segs.map(function(x){ return '<button type="button" class="'+(mode===x[0]?'on':'')+'" data-act="rmode" data-m="'+x[0]+'" aria-pressed="'+(mode===x[0])+'">'+x[1]+'</button>'; }).join('')+'</div>';
   if(mode==='all') return head('Результаты','Сравнение групп', '<div class="row" style="align-items:flex-end">'+seg+'<button class="btn primary" type="button" data-act="xl-track-all">Выгрузить стажировки</button><button class="btn" type="button" data-act="xl-all">Сравнение в Excel</button></div>')+rAll();
   var gid = curGid(); var g = gid ? S.groups[gid] : null;
@@ -2145,8 +2145,81 @@ function tResults(){
   var right = '<div class="row" style="align-items:flex-end">'+seg+groupPicker(false)+(mode==='surveys'?'':rHideBtn(gid));
   if(mode==='intern') return head('Результаты', esc(g.name)+' · карта стажёра', right+'</div>')+rIntern(gid);
   if(mode==='att') return head('Результаты', esc(g.name)+' · присутствие на стажировке', right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-track-all">Все группы направления</button></div>')+rAtt(gid);
+  if(mode==='hw') return head('Результаты', (S.ui.hwAll?'Все группы направления':esc(g.name))+' · домашние задания', right+'<button class="btn" type="button" data-act="xl-hw">Выгрузить в Excel</button></div>')+rHw(gid);
   if(mode==='surveys') return head('Результаты', esc(g.name)+' · опросы', right+'<button class="btn" type="button" data-act="xl-surveys">Выгрузить в Excel</button></div>')+rSurveys(gid);
   return head('Результаты', esc(g.name)+(g.trainer?' · тренер '+esc(g.trainer):''), right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-group">Подробный Excel</button></div>')+rGroup(gid);
+}
+/* ---------- Результаты: домашние задания — ошибки по стажёрам и рейтинг вопросов ---------- */
+function hwTests(){ var seen = {}; return hwItems().filter(function(it){ if(it.type!=='test' || !it.test || !test(it.test) || test(it.test).exam || (test(it.test).questions||[]).some(function(q){ return q && q.type && q.type!=='closed'; }) || seen[it.test]) return false; seen[it.test] = 1; return true; }); }
+function hwAnsOf(r){ return r ? (r.bans || r.ans || null) : null; }
+function hwScope(gid){ var gids = S.ui.hwAll ? groupList().map(function(g){ return g.id; }) : [gid]; var out = [];
+  gids.forEach(function(x){ rList(x).forEach(function(i){ out.push(i); }); }); return out; }
+function hwData(gid){
+  var all = hwTests(); var sel = S.ui.hwT && all.some(function(t){ return t.test===S.ui.hwT; }) ? S.ui.hwT : '';
+  var tl = sel ? all.filter(function(t){ return t.test===sel; }) : all; var list = hwScope(gid);
+  var qs = {}, people = [];
+  list.forEach(function(i){ var row = {i:i, res:[], wrong:[], done:0};
+    tl.forEach(function(t){ var tt = test(t.test); var r = testRec(i.id, t.test); var a = hwAnsOf(r);
+      row.res.push({t:t, r:r});
+      if(!r) return; row.done++;
+      if(!a) return;
+      tt.questions.forEach(function(q, qi){ var k = t.test+'~'+qi; var e = qs[k] = qs[k] || {t:t, q:q, qi:qi, n:0, bad:0, who:[], opt:{}};
+        e.n++; if(a[qi]!==q.correct){ e.bad++; e.who.push(i.name); if(a[qi]!=null) e.opt[a[qi]] = (e.opt[a[qi]]||0)+1;
+          row.wrong.push({t:t, q:q, qi:qi, a:a[qi]}); } }); });
+    people.push(row); });
+  var rating = Object.keys(qs).map(function(k){ var e = qs[k]; e.err = e.n ? Math.round(e.bad/e.n*100) : 0;
+    var top = Object.keys(e.opt).sort(function(a,b){ return e.opt[b]-e.opt[a]; })[0]; e.top = top!=null ? {o:e.q.options[top]||'', n:e.opt[top]} : null; return e; })
+    .filter(function(e){ return e.bad>0; }).sort(function(a,b){ return (b.err-a.err) || (b.bad-a.bad) || (a.qi-b.qi); });
+  return {all:all, tl:tl, sel:sel, list:list, people:people, rating:rating};
+}
+function rHw(gid){
+  var d = hwData(gid);
+  if(!d.all.length) return '<div class="empty"><b>В программе этого направления нет домашних заданий</b><span class="muted">Домашним заданием считается тест, в названии которого есть слово «домашнее».</span></div>';
+  var bar = '<div class="row" style="align-items:flex-end;margin-bottom:16px">'+
+    '<label class="field" style="min-width:280px">Домашнее задание<select id="hw-t" data-act-change="hw-t"><option value="">Все домашние задания ('+d.all.length+')</option>'+d.all.map(function(t){ return '<option value="'+esc(t.test)+'"'+(t.test===d.sel?' selected':'')+'>'+esc(t.title)+' · день '+(t.dayIdx+1)+'</option>'; }).join('')+'</select></label>'+
+    '<div class="seg" role="group" aria-label="Охват"><button type="button" class="'+(S.ui.hwAll?'':'on')+'" data-act="hw-all" data-v="0" aria-pressed="'+!S.ui.hwAll+'">Эта группа</button><button type="button" class="'+(S.ui.hwAll?'on':'')+'" data-act="hw-all" data-v="1" aria-pressed="'+!!S.ui.hwAll+'">Все группы направления</button></div></div>';
+  var did = d.people.filter(function(x){ return x.done; });
+  var pass = did.filter(function(x){ return x.res.every(function(z){ return z.r && z.r.passed; }); }).length;
+  var scores = []; did.forEach(function(x){ x.res.forEach(function(z){ if(z.r) scores.push(z.r.best||0); }); });
+  var avg = scores.length ? Math.round(scores.reduce(function(a,b){ return a+b; },0)/scores.length) : null;
+  var zero = did.filter(function(x){ return x.res.some(function(z){ return z.r; }) && !x.wrong.length; }).length;
+  var kpi = '<div class="kpi4" style="margin-bottom:16px"><div class="kpi"><span class="small muted">Сдавали</span><span class="v num">'+did.length+' / '+d.list.length+'</span><span class="small muted">стажёров</span></div>'+
+    '<div class="kpi"><span class="small muted">Средний результат</span><span class="v num" style="color:var(--accent-ink)">'+(avg==null?'—':avg+'%')+'</span><span class="small muted">по лучшим попыткам</span></div>'+
+    '<div class="kpi"><span class="small muted">Сдали все выбранные ДЗ</span><span class="v num">'+pass+'</span><span class="small muted">из '+did.length+' сдававших</span></div>'+
+    '<div class="kpi"><span class="small muted">Без единой ошибки</span><span class="v num">'+zero+'</span><span class="small muted">стажёров</span></div></div>';
+  var more = !!S.ui.edOpen['hw:rate'], lim = more ? d.rating.length : 15;
+  var multi = d.tl.length > 1;
+  var rate = '<section class="card" style="margin-bottom:16px" aria-labelledby="h-hwq"><div class="stack" style="gap:4px"><h2 id="h-hwq">Рейтинг самых ошибочных вопросов</h2><span class="small muted">Доля стажёров, ответивших неверно, по лучшей попытке. Внизу строки — кто ошибся и какой неверный ответ выбирали чаще всего.</span></div>'+
+    (d.rating.length ? '<div class="table-wrap"><table><thead><tr><th>#</th>'+(multi?'<th>ДЗ</th>':'')+'<th>Вопрос</th><th>Ошиблись</th><th>Частый неверный ответ</th></tr></thead><tbody>'+
+      d.rating.slice(0, lim).map(function(e, k){ return '<tr class="ansrow" style="border-top:1px solid var(--line2)"><td class="num"><b>'+(k+1)+'</b></td>'+(multi?'<td class="small">'+esc(e.t.title)+'</td>':'')+
+        '<td><span class="small muted">№'+(e.qi+1)+'</span> '+esc(e.q.q)+'<br><span class="small muted">Верно: '+esc(e.q.options[e.q.correct]||'')+'</span><br><span class="small" style="color:var(--danger)">'+esc(e.who.join(', '))+'</span></td>'+
+        '<td class="num" style="min-width:120px"><b style="color:'+(e.err>=50?'var(--danger)':'inherit')+'">'+e.err+'%</b> <span class="small muted">'+e.bad+' из '+e.n+'</span><div class="meter" style="margin-top:4px"><i style="width:'+e.err+'%;background:'+(e.err>=50?'var(--danger)':'var(--accent)')+'"></i></div></td>'+
+        '<td class="small">'+(e.top?esc(e.top.o)+' <span class="muted">· '+e.top.n+'</span>':'<span class="muted">без ответа</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+      (d.rating.length > 15 ? '<button class="linkbtn small" type="button" style="align-self:flex-start" data-act="ed-open" data-id="hw:rate">'+(more?'Показать первые 15':'Показать все '+d.rating.length)+'</button>' : '')
+    : '<p class="muted" style="margin:0">'+(did.length?'Ошибок нет — все ответили верно.':'Домашние задания ещё никто не сдавал.')+'</p>')+'</section>';
+  var ppl = '<section class="card" aria-labelledby="h-hwp"><div class="stack" style="gap:4px"><h2 id="h-hwp">Ошибки по стажёрам</h2><span class="small muted">Нажмите «Ошибки», чтобы увидеть вопросы, ответ стажёра и правильный ответ.</span></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>Стажёр</th>'+(S.ui.hwAll?'<th>Группа</th>':'')+d.tl.map(function(t){ return '<th title="'+esc(t.title)+'">ДЗ д'+(t.dayIdx+1)+'</th>'; }).join('')+'<th>Ошибок</th><th></th></tr></thead><tbody>'+
+    d.people.slice().sort(function(a,b){ return (rankOut(a.i)-rankOut(b.i)) || ((b.done?1:0)-(a.done?1:0)) || (b.wrong.length-a.wrong.length) || String(a.i.name).localeCompare(String(b.i.name),'ru'); }).map(function(x){
+      var open = !!S.ui.edOpen['hw:'+x.i.id]; var g = S.groups[x.i.groupId];
+      var tr = '<tr style="border-top:1px solid var(--line2)'+(rankOut(x.i)?';opacity:.6':'')+'"><td><button class="linkbtn" type="button" data-act="card-open" data-id="'+esc(x.i.id)+'">'+esc(x.i.name)+'</button>'+outChips(x.i)+'</td>'+(S.ui.hwAll?'<td class="small">'+esc(g?g.name:'')+'</td>':'')+
+        x.res.map(function(z){ return z.r ? pctCell(z.r) : '<td class="small muted">не сдавал</td>'; }).join('')+
+        '<td class="num">'+(x.done ? (x.wrong.length ? '<b style="color:var(--danger)">'+x.wrong.length+'</b>' : '<span class="ok-ink">0</span>') : '—')+'</td>'+
+        '<td>'+(x.wrong.length ? '<button class="linkbtn small" type="button" data-act="ed-open" data-id="hw:'+esc(x.i.id)+'" aria-expanded="'+open+'">'+(open?'Скрыть':'Ошибки')+'</button>' : '')+'</td></tr>';
+      if(open && x.wrong.length) tr += '<tr><td colspan="'+(3+d.tl.length+(S.ui.hwAll?1:0))+'" style="padding:0 0 12px"><div class="table-wrap"><table><thead><tr>'+(multi?'<th>ДЗ</th>':'')+'<th>№</th><th>Вопрос</th><th>Ответ стажёра</th><th>Правильный</th></tr></thead><tbody>'+
+        x.wrong.map(function(w){ return '<tr class="ansrow">'+(multi?'<td class="small">'+esc(w.t.title)+'</td>':'')+'<td class="num">'+(w.qi+1)+'</td><td>'+esc(w.q.q)+'</td><td class="bad-ink">'+(w.a==null?'нет ответа':esc(w.q.options[w.a]||''))+' ✗</td><td>'+esc(w.q.options[w.q.correct]||'')+'</td></tr>'; }).join('')+'</tbody></table></div></td></tr>';
+      return tr; }).join('')+'</tbody></table></div></section>';
+  return bar+kpi+rate+ppl;
+}
+function hwSheets(gid){
+  var d = hwData(gid);
+  var r1 = [['Место','Домашнее задание','№ вопроса','Вопрос','Правильный ответ','Ошиблись, %','Ошиблись','Отвечали','Частый неверный ответ','Кто ошибся']];
+  d.rating.forEach(function(e, k){ r1.push([k+1, e.t.title, e.qi+1, e.q.q, e.q.options[e.q.correct]||'', e.err, e.bad, e.n, e.top?e.top.o:'', e.who.join(', ')]); });
+  var r2 = [['Стажёр','Группа','Домашнее задание','Лучший %','Попыток','Сдано','Ошибок']];
+  var r3 = [['Стажёр','Группа','Домашнее задание','№ вопроса','Вопрос','Ответ стажёра','Правильный ответ']];
+  d.people.forEach(function(x){ var g = S.groups[x.i.groupId]; var gn = g?g.name:'';
+    x.res.forEach(function(z){ var n = x.wrong.filter(function(w){ return w.t.test===z.t.test; }).length; r2.push([x.i.name, gn, z.t.title, z.r?z.r.best:'', z.r?z.r.attempts||0:0, z.r?yesNo(z.r.passed):'не сдавал', z.r?n:'']); });
+    x.wrong.forEach(function(w){ r3.push([x.i.name, gn, w.t.title, w.qi+1, w.q.q, w.a==null?'нет ответа':(w.q.options[w.a]||''), w.q.options[w.q.correct]||'']); }); });
+  return [{name:'Рейтинг вопросов', rows:r1, filter:1, std:true, cols:[7,22,9,60,36,11,10,10,36,40]}, {name:'Результаты', rows:r2, filter:1, std:true}, {name:'Ошибки стажёров', rows:r3, filter:1, std:true, cols:[26,16,22,9,60,36,36]}];
 }
 function rankOut(i){ return (i.suspended || isRefused(i.id)) ? 1 : 0; }
 function outChips(i){ return (i.suspended?' <span class="chip bad">приостановлен</span>':'')+(isRefused(i.id)?' <span class="chip bad">'+esc(OC[prof(i.id).outcome])+'</span>':''); }
@@ -3268,7 +3341,8 @@ var A = {
     var rec = (P().tests && P().tests[t.tid]) || {};
     var best = Math.max(rec.best||0, pct); var passed = best >= tt.pass;
     var ans = tt.questions.map(function(q,i){ return t.answers[i]==null ? null : t.answers[i]; });
-    var patch = {tests:{}}; patch.tests[t.tid] = {best:best, last:pct, attempts:(rec.attempts||0)+1, passed:passed, at:Date.now(), ans:ans, hist:(rec.hist||[]).concat([{pct:pct, at:Date.now()}]).slice(-20)};
+    var patch = {tests:{}}; patch.tests[t.tid] = {best:best, last:pct, attempts:(rec.attempts||0)+1, passed:passed, at:Date.now(), ans:ans, hist:(rec.hist||[]).concat([{pct:pct, at:Date.now(), ans:ans}]).slice(-20)};
+    if(!rec.attempts || pct >= (rec.best||0)){ patch.tests[t.tid].bans = ans; patch.tests[t.tid].bat = Date.now(); }
     if(passed){ patch.items = {}; patch.items[t.itemId] = {status:'done', at:Date.now()}; }
     var rv0 = P().rev || {}; tt.questions.forEach(function(q,i){ if(t.answers[i]===q.correct) return; var k = t.tid+'~'+i; var e = rv0[k]; if(e && !e.fixed) return; patch.rev = patch.rev || {}; patch.rev[k] = {q:String(q.q).slice(0,120), at:Date.now(), due:Date.now()+20*3600000, st:0, fixed:false}; });
     saveProgress(patch);
@@ -3389,6 +3463,8 @@ var A = {
   'xl-group': function(){ var gid = curGid(); if(gid) xlGroup(gid); },
   'xl-all': function(){ xlAll(); },
   'xl-intern': function(el){ if(S.interns[el.dataset.id]) xlIntern(el.dataset.id); },
+  'xl-hw': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Домашние задания — '+(S.ui.hwAll?dirName(activeDir()):(g?g.name:'')), hwSheets(gid)); },
+  'hw-all': function(el){ S.ui.hwAll = el.dataset.v==='1'; render(); },
   'xl-surveys': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Опросы — '+(g?g.name:'все группы'), surveySheets(gid)); },
 
   /* settings */
@@ -3503,6 +3579,7 @@ function replaceSlideImage(i, file){
 }
 
 var CHANGE = {
+  'hw-t': function(el){ S.ui.hwT = el.value; render(); },
   'h-gid': function(el){ S.ui.hGid = el.value; render(); },
   'p-dir': function(el){ S.ui.pDir = el.value; render(); },
   'g-trainer': function(el){ var gid = curGid(); S.db.doc('groups/'+gid).update({trainer:el.value}).then(function(){ toast(el.value ? 'Тренер группы: '+el.value : 'Тренер не выбран'); }, writeErr); },
