@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-07c';
+var BUILD = '2026-12-07e';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -4235,7 +4235,7 @@ function hwStatus(iid){
     var tt = test(it.test); var r = (p.tests||{})[it.test];
     if(!r) { out.push({it:it, k:'none', t:'не сдано'}); return; }
     if(r.pend && r.pend.length) { out.push({it:it, k:'pend', t:'на проверке'}); return; }
-    var need = (tt && tt.pass) || 90; var left = ((tt && tt.attempts)||1) - (r.attempts||0);
+    var need = (tt && tt.pass) || 80; var left = ((tt && tt.attempts)||1) - (r.attempts||0);
     if((r.best||0) < need) out.push({it:it, k:'low', t:(r.best||0)+'% из '+need+'%'+(left>0?' · есть попытка':' · попыток нет'), best:r.best||0}); });
   return out;
 }
@@ -4249,11 +4249,54 @@ var ORIG_TRISK = tRisk;
 tRisk = function(){ var h = ORIG_TRISK(); var gid = curGid(); if(!gid) return h;
   var rows = internsOf(gid).filter(function(i){ return !i.suspended && !isRefused(i.id); }).map(function(i){ return {i:i, hs:hwStatus(i.id)}; }).filter(function(x){ return x.hs.length; });
   if(!hwItems().some(function(it){ return internsOf(gid).some(function(i){ return isOpen(it, i.id); }); })) return h;
-  var card = '<section class="card" style="margin-bottom:16px" aria-labelledby="h-hwr"><div class="row between"><h2 id="h-hwr">Не сдали домашнее задание</h2><span class="small muted">порог допуска к финальному тесту — средний 90%</span></div>'+
+  var card = '<section class="card" style="margin-bottom:16px" aria-labelledby="h-hwr"><div class="row between"><h2 id="h-hwr">Не сдали домашнее задание</h2><span class="small muted">порог допуска к финальному тесту — средний 80%</span></div>'+
     (rows.length ? '<div style="overflow-x:auto"><table class="tbl" style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th style="text-align:left;padding:8px">Стажёр</th><th style="text-align:left;padding:8px">Задание</th><th style="text-align:left;padding:8px">Статус</th><th style="padding:8px">Средний % по ДЗ</th></tr></thead><tbody>'+
       rows.map(function(x){ var avg = hwScore(x.i.id); return x.hs.map(function(s, k){ return '<tr style="border-top:1px solid var(--line2)">'+(k===0?'<td style="padding:8px" rowspan="'+x.hs.length+'"><button class="btn sm" type="button" data-act="card-open" data-id="'+esc(x.i.id)+'">'+esc(x.i.name)+'</button></td>':'')+'<td style="padding:8px">'+esc(s.it.title)+'</td><td style="padding:8px"><span class="chip '+(s.k==='none'?'bad':(s.k==='pend'?'warn':'bad'))+'">'+esc(s.t)+'</span></td>'+(k===0?'<td class="num" style="text-align:center" rowspan="'+x.hs.length+'">'+(avg==null?'—':avg+'%')+'</td>':'')+'</tr>'; }).join(''); }).join('')+
-      '</tbody></table></div>' : '<p style="margin:0;color:var(--ok-ink)">Все открытые домашние задания сданы на 90% и выше.</p>')+'</section>';
+      '</tbody></table></div>' : '<p style="margin:0;color:var(--ok-ink)">Все открытые домашние задания сданы на 80% и выше.</p>')+'</section>';
   var i = h.indexOf('<div class="rkc"'); return i<0 ? h+card : h.slice(0,i)+card+h.slice(i); };
+
+/* ---------- обязательное завершение дня: анкета → презентация → ДЗ → тренажёры ---------- */
+function dayItemsOpenAll(d, iid){ var its = d.items||[]; return its.length && its.every(function(it){ return isOpen(it, iid); }); }
+function isHwItem(it){ return it.type==='test' && it.test && /домашн/i.test(it.title||''); }
+function gateDays(){ return days().map(function(d, di){ return {d:d, di:di}; }).filter(function(x){ return x.d.gate && (x.d.items||[]).length; }); }
+function deckNeeds(d){ var need = {}; (d.items||[]).forEach(function(it){ if(it.deck && it.slide && deck(it.deck)){ need[it.deck] = Math.max(need[it.deck]||0, it.slideTo||it.slide); } }); return need; }
+function gateSteps(d, iid){
+  var p = P(iid), pv = p.pv || {};
+  var sv = (d.items||[]).filter(function(it){ return it.type==='survey'; });
+  var need = deckNeeds(d); var decks = Object.keys(need);
+  var hw = (d.items||[]).filter(isHwItem);
+  var sims = (d.items||[]).filter(function(it){ return it.type==='sim'; });
+  var hwOk = function(it){ var r = (p.tests||{})[it.test]; if(!r || !r.sc && r.best==null) return false; var tt = test(it.test) || {}; var pass = tt.pass || 80;
+    if(r.pend && r.pend.length) return true; if((r.best||0) >= pass) return true; return (r.attempts||0) >= Math.min(2, tt.attempts||1); };
+  return [
+    {k:'survey', t:'Анкета обратной связи', ok: sv.every(function(it){ return isDone(it, iid); }), items:sv, view:'surveys'},
+    {k:'pres', t:'Презентация дня — пролистать до конца', ok: decks.every(function(dk){ return (pv[dk]||0) >= Math.min(need[dk], (deck(dk)||{slides:[]}).slides.length); }), decks:decks, need:need, view:'pres'},
+    {k:'hw', t:'Домашнее задание', ok: hw.every(hwOk), items:hw, view:'tests', sub: hw.map(function(it){ var r = (p.tests||{})[it.test]; var tt = test(it.test)||{}; return r && r.sc && (r.best||0) < (tt.pass||80) && !(r.pend&&r.pend.length) && (r.attempts||0) < Math.min(2, tt.attempts||1) ? 'Первая попытка '+(r.best||0)+'% — ниже '+(tt.pass||80)+'%, пройдите ещё раз' : ''; }).filter(Boolean).join(' ')},
+    {k:'sims', t:'Все тренажёры дня', ok: sims.every(function(it){ return isDone(it, iid); }), items:sims, view:'sims'}
+  ].filter(function(s){ return s.k==='pres' ? s.decks.length : (s.items||[]).length; });
+}
+function gateNow(iid){ iid = iid || S.iid; if(S.role!=='intern' || !S.interns[iid]) return null;
+  var gs = gateDays();
+  for(var i=0;i<gs.length;i++){ var x = gs[i]; if(!dayItemsOpenAll(x.d, iid)) continue; var st = gateSteps(x.d, iid); var cur = st.filter(function(s){ return !s.ok; })[0]; if(cur) return {di:x.di, d:x.d, steps:st, cur:cur}; }
+  return null; }
+var ORIG_TABHIDDEN = tabHidden;
+tabHidden = function(k){ if(ORIG_TABHIDDEN(k)) return true; if(S.role!=='intern' || k==='home') return false; var g = gateNow(); if(!g) return false; return k !== g.cur.view; };
+var ORIG_VHOME = vHome;
+vHome = function(){ var g = gateNow(); if(!g) return ORIG_VHOME();
+  var m = me();
+  return head('Завершение дня '+(g.di+1), 'Чтобы открыть кабинет полностью, пройдите шаги по порядку')+
+    '<section class="card" style="gap:14px" aria-labelledby="h-gate"><h2 id="h-gate">'+esc(firstName(m.name))+', день '+(g.di+1)+' «'+esc(g.d.title||'')+'» закончен</h2>'+
+    '<p class="muted" style="margin:0">Тренер открыл все материалы дня. Остальные разделы кабинета откроются, когда вы пройдёте все шаги.</p>'+
+    '<ol style="margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:10px">'+g.steps.map(function(s, n){ var isCur = s===g.cur; var btn = '';
+      if(isCur){ if(s.k==='pres'){ var dk = s.decks.filter(function(dk){ return ((P().pv||{})[dk]||0) < s.need[dk]; })[0] || s.decks[0]; btn = '<button class="btn primary" type="button" data-act="gate-pres" data-d="'+esc(dk)+'">Открыть презентацию</button><span class="small muted">Просмотрено: слайд '+(((P().pv||{})[dk])||0)+' из '+s.need[dk]+'</span>'; }
+        else { var it = (s.items||[]).filter(function(i){ return s.k==='hw' ? true : !isDone(i); })[0]; btn = s.k==='sims' ? s.items.filter(function(i){ return !isDone(i); }).map(function(i){ return '<button class="btn primary sm" type="button" data-act="open-item" data-id="'+esc(i.id)+'">'+esc(i.title)+'</button>'; }).join('')+'<span class="small muted">В каждом тренажёре нажмите «Отметить выполненным»</span>' : (it ? '<button class="btn primary" type="button" data-act="open-item" data-id="'+esc(it.id)+'">'+(s.k==='hw'?'Перейти к заданию':'Заполнить анкету')+'</button>' : ''); } }
+      return '<li class="card" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;'+(isCur?'border-color:var(--accent,#7c5cff)':'opacity:'+(s.ok?1:.55))+'"><span class="chip '+(s.ok?'ok':(isCur?'warn':''))+'">'+(s.ok?'✓':(n+1))+'</span><b style="flex:1 1 220px">'+esc(s.t)+'</b>'+(s.sub&&isCur?'<span class="small" style="color:var(--danger)">'+esc(s.sub)+'</span>':'')+(isCur?'<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'+btn+'</div>':(s.ok?'<span class="small muted">готово</span>':'<span class="small muted">после предыдущего шага</span>'))+'</li>'; }).join('')+'</ol></section>';
+};
+A['gate-pres'] = function(el){ var dk = el.dataset.d; S.view = 'pres'; S.ui.freeDeck = dk; var seen = (P().pv||{})[dk]||0; S.ui.slide = Math.max(1, seen); S.ui.unsynced = true; render(); window.scrollTo(0,0); };
+/* учёт просмотренных слайдов */
+var PV_T = null;
+var ORIG_VPRES = vPres;
+vPres = function(){ var h = ORIG_VPRES(); try{ if(S.role==='intern'){ var dk = presDeckId(), v = curSlide(); if(dk && v && v > ((P().pv||{})[dk]||0)){ clearTimeout(PV_T); PV_T = setTimeout(function(){ var cur = ((P().pv||{})[dk]||0); if(v > cur){ var p = {pv:{}}; p.pv[dk] = v; saveProgress(p); } }, 700); } } }catch(e){} return h; };
 var ORIG_RELOAD = maybeReload; maybeReload = function(){ if(EX && EX.running) return; ORIG_RELOAD(); };
 window.EXAM = {isExam:isExam, hwAvg:hwAvg};
 })();
