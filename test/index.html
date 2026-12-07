@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-07a';
+var BUILD = '2026-12-07b';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -4150,6 +4150,33 @@ openItem = function(id){ var it = itemById(id);
     if(S.role==='intern') openInari({}); else toast('Симулятор открывается у стажёра; для просмотра откройте вкладку «Симулятор».');
     return; }
   return ORIG_OPENITEM(id); };
+
+/* светофор: кто не сдал домашние задания */
+function hwStatus(iid){
+  var p = P(iid), out = [];
+  hwItems().forEach(function(it){ if(it.type!=='test' || !it.test || !isOpen(it, iid)) return;
+    var tt = test(it.test); var r = (p.tests||{})[it.test];
+    if(!r) { out.push({it:it, k:'none', t:'не сдано'}); return; }
+    if(r.pend && r.pend.length) { out.push({it:it, k:'pend', t:'на проверке'}); return; }
+    var need = (tt && tt.pass) || 90; var left = ((tt && tt.attempts)||1) - (r.attempts||0);
+    if((r.best||0) < need) out.push({it:it, k:'low', t:(r.best||0)+'% из '+need+'%'+(left>0?' · есть попытка':' · попыток нет'), best:r.best||0}); });
+  return out;
+}
+var ORIG_RISKOF = riskOf;
+riskOf = function(iid){ var r = ORIG_RISKOF(iid); if(r.lvl<0) return r;
+  var hs = hwStatus(iid).filter(function(h){ return h.k!=='pend'; });
+  if(hs.length){ r.reasons = r.reasons.filter(function(x){ return !/домашн/i.test(x); });
+    r.reasons.unshift('ДЗ: '+hs.map(function(h){ return '«'+h.it.title+'» — '+h.t; }).join(', ')); r.lvl = 2; r.hw = hs; }
+  return r; };
+var ORIG_TRISK = tRisk;
+tRisk = function(){ var h = ORIG_TRISK(); var gid = curGid(); if(!gid) return h;
+  var rows = internsOf(gid).filter(function(i){ return !i.suspended && !isRefused(i.id); }).map(function(i){ return {i:i, hs:hwStatus(i.id)}; }).filter(function(x){ return x.hs.length; });
+  if(!hwItems().some(function(it){ return internsOf(gid).some(function(i){ return isOpen(it, i.id); }); })) return h;
+  var card = '<section class="card" style="margin-bottom:16px" aria-labelledby="h-hwr"><div class="row between"><h2 id="h-hwr">Не сдали домашнее задание</h2><span class="small muted">порог допуска к финальному тесту — средний 90%</span></div>'+
+    (rows.length ? '<div style="overflow-x:auto"><table class="tbl" style="width:100%;border-collapse:collapse;min-width:560px"><thead><tr><th style="text-align:left;padding:8px">Стажёр</th><th style="text-align:left;padding:8px">Задание</th><th style="text-align:left;padding:8px">Статус</th><th style="padding:8px">Средний % по ДЗ</th></tr></thead><tbody>'+
+      rows.map(function(x){ var avg = hwScore(x.i.id); return x.hs.map(function(s, k){ return '<tr style="border-top:1px solid var(--line2)">'+(k===0?'<td style="padding:8px" rowspan="'+x.hs.length+'"><button class="btn sm" type="button" data-act="card-open" data-id="'+esc(x.i.id)+'">'+esc(x.i.name)+'</button></td>':'')+'<td style="padding:8px">'+esc(s.it.title)+'</td><td style="padding:8px"><span class="chip '+(s.k==='none'?'bad':(s.k==='pend'?'warn':'bad'))+'">'+esc(s.t)+'</span></td>'+(k===0?'<td class="num" style="text-align:center" rowspan="'+x.hs.length+'">'+(avg==null?'—':avg+'%')+'</td>':'')+'</tr>'; }).join(''); }).join('')+
+      '</tbody></table></div>' : '<p style="margin:0;color:var(--ok-ink)">Все открытые домашние задания сданы на 90% и выше.</p>')+'</section>';
+  var i = h.indexOf('<div class="rkc"'); return i<0 ? h+card : h.slice(0,i)+card+h.slice(i); };
 var ORIG_RELOAD = maybeReload; maybeReload = function(){ if(EX && EX.running) return; ORIG_RELOAD(); };
 window.EXAM = {isExam:isExam, hwAvg:hwAvg};
 })();
