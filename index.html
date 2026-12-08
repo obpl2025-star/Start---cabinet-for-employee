@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-08d';
+var BUILD = '2026-12-08e';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -1885,8 +1885,10 @@ function ddmm(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||'')); return
 var MRC = {};
 /* Одна активная вкладка стажёра: новая вкладка «забирает» кабинет, старая засыпает (меньше путаницы и нагрузки) */
 var TAB_ID = uid('tab'); var BC = null;
-try{ BC = new BroadcastChannel('start-lk-tabs-'+String(CFG.url||'')); BC.onmessage = function(e){ var d = e.data||{}; if(d.t==='claim' && d.id!==TAB_ID && d.uid && d.uid===S.uid && S.role==='intern' && !S.dormant){ S.dormant = true; if(S.player) closePlayer(); render(); } }; }catch(e){ BC = null; }
-function claimTab(){ S.dormant = false; try{ if(BC && S.uid) BC.postMessage({t:'claim', id:TAB_ID, uid:S.uid}); }catch(e){} }
+try{ BC = new BroadcastChannel('start-lk-tabs-'+String(CFG.url||'')); BC.onmessage = function(e){ var d = e.data||{}; if(d.t==='claim' && d.id!==TAB_ID && d.uid && d.uid===S.uid && S.role==='intern' && !S.dormant && window.__EXRUN && window.__EXRUN()){ try{ BC.postMessage({t:'claim', id:TAB_ID, uid:S.uid}); }catch(_){} return; } if(d.t==='claim' && d.id!==TAB_ID && d.uid && d.uid===S.uid && S.role==='intern' && !S.dormant){ S.dormant = true; if(S.player) closePlayer(); render(); } }; }catch(e){ BC = null; }
+/* фоновая вкладка (например, перезагрузилась сама после обновления сайта) не отбирает кабинет у активной — заявляет права, только когда её откроют */
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.claimPending) claimTab(true); });
+function claimTab(force){ S.dormant = false; if(document.hidden && !force){ S.claimPending = true; return; } S.claimPending = false; try{ if(BC && S.uid) BC.postMessage({t:'claim', id:TAB_ID, uid:S.uid}); }catch(e){} }
 function mrDates(gid){
   if(MRC[gid]) return MRC[gid];
   var by = {};
@@ -3965,6 +3967,7 @@ document.addEventListener('input', function(e){
 /* таймер и контроль второй вкладки */
 setInterval(function(){
   if(!EX || !EX.running) return;
+  if(S.dormant && !EX.finishing && !EX.tt.strict){ logEv('открыта вторая вкладка'); claimTab(true); toast('Кабинет открыт в другой вкладке — закройте её, тест продолжается здесь'); render(); }
   if(S.dormant && !EX.finishing){ logEv('открыта вторая вкладка'); EX.fraud = 'Открыта вторая вкладка'; S.dormant = false; finishExam(); return; }
   if(EX.paused) return;
   var t = nowMs();
@@ -4308,6 +4311,7 @@ A['gate-pres'] = function(el){ var dk = el.dataset.d; S.view = 'pres'; S.ui.free
 var PV_T = null;
 var ORIG_VPRES = vPres;
 vPres = function(){ var h = ORIG_VPRES(); try{ if(S.role==='intern'){ var dk = presDeckId(), v = curSlide(); if(dk && v && v > ((P().pv||{})[dk]||0)){ clearTimeout(PV_T); PV_T = setTimeout(function(){ var cur = ((P().pv||{})[dk]||0); if(v > cur){ var p = {pv:{}}; p.pv[dk] = v; saveProgress(p); } }, 700); } } }catch(e){} return h; };
+window.__EXRUN = function(){ return !!(EX && EX.running && !EX.finishing && !EX.tt.strict); };
 var ORIG_RELOAD = maybeReload; maybeReload = function(){ if(EX && EX.running) return; ORIG_RELOAD(); };
 window.EXAM = {isExam:isExam, hwAvg:hwAvg};
 })();
