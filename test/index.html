@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-08a';
+var BUILD = '2026-12-08b';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -4303,9 +4303,12 @@ vHome = function(){ var g = gateNow(); if(!g) return ORIG_VHOME();
         else { var it = (s.items||[]).filter(function(i){ return s.k==='hw' ? true : !isDone(i); })[0]; btn = s.k==='sims' ? s.items.filter(function(i){ return !isDone(i); }).map(function(i){ return '<button class="btn primary sm" type="button" data-act="open-item" data-id="'+esc(i.id)+'">'+esc(i.title)+'</button>'; }).join('')+'<span class="small muted">В каждом тренажёре нажмите «Отметить выполненным»</span>' : (it ? '<button class="btn primary" type="button" data-act="open-item" data-id="'+esc(it.id)+'">'+(s.k==='hw'?'Перейти к заданию':'Заполнить анкету')+'</button>' : ''); } }
       return '<li class="card" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;'+(isCur?'border-color:var(--accent,#7c5cff)':'opacity:'+(s.ok?1:.55))+'"><span class="chip '+(s.ok?'ok':(isCur?'warn':''))+'">'+(s.ok?'✓':(n+1))+'</span><b style="flex:1 1 220px">'+esc(s.t)+'</b>'+(s.sub&&isCur?'<span class="small" style="color:var(--danger)">'+esc(s.sub)+'</span>':'')+(isCur?'<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'+btn+'</div>':(s.ok?'<span class="small muted">готово</span>':'<span class="small muted">после предыдущего шага</span>'))+'</li>'; }).join('')+'</ol></section>';
 };
-A['gate-pres'] = function(el){ var dk = el.dataset.d; S.view = 'pres'; S.ui.freeDeck = dk; var seen = (P().pv||{})[dk]||0; S.ui.slide = Math.max(1, seen); S.ui.unsynced = true; render(); window.scrollTo(0,0); };
+A['gate-pres'] = function(el){ var dk = el.dataset.d; S.view = 'pres'; S.ui.freeDeck = dk; S.ui.gateFree = true; var seen = (P().pv||{})[dk]||0; S.ui.slide = Math.max(1, seen); S.ui.unsynced = true; render(); window.scrollTo(0,0); };
 /* учёт просмотренных слайдов */
 var PV_T = null;
+/* шаг «Презентация» в завершении дня: показ тренера не должен держать стажёра на слайде тренера — иначе не долистать до конца и ДЗ не откроется */
+var ORIG_PRESLOCKED = presLocked;
+presLocked = function(){ if(S.role==='intern' && S.ui.gateFree){ if(gateNow()) return false; S.ui.gateFree = false; } return ORIG_PRESLOCKED(); };
 var ORIG_VPRES = vPres;
 vPres = function(){ var h = ORIG_VPRES(); try{ if(S.role==='intern'){ var dk = presDeckId(), v = curSlide(); if(dk && v && v > ((P().pv||{})[dk]||0)){ clearTimeout(PV_T); PV_T = setTimeout(function(){ var cur = ((P().pv||{})[dk]||0); if(v > cur){ var p = {pv:{}}; p.pv[dk] = v; saveProgress(p); } }, 700); } } }catch(e){} return h; };
 var ORIG_RELOAD = maybeReload; maybeReload = function(){ if(EX && EX.running) return; ORIG_RELOAD(); };
