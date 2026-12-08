@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-08c';
+var BUILD = '2026-12-08d';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -4291,7 +4291,7 @@ function gateNow(iid){ iid = iid || S.iid; if(S.role!=='intern' || !S.interns[ii
   for(var i=0;i<gs.length;i++){ var x = gs[i]; if(!dayItemsOpenAll(x.d, iid)) continue; var st = gateSteps(x.d, iid); var cur = st.filter(function(s){ return !s.ok; })[0]; if(cur) return {di:x.di, d:x.d, steps:st, cur:cur}; }
   return null; }
 var ORIG_TABHIDDEN = tabHidden;
-tabHidden = function(k){ if(ORIG_TABHIDDEN(k)) return true; if(S.role!=='intern' || k==='home') return false; var g = gateNow(); if(!g) return false; return k !== g.cur.view; };
+tabHidden = function(k){ if(ORIG_TABHIDDEN(k)) return true; if(S.role!=='intern' || k==='home') return false; var g = gateNow(); if(!g) return false; /* открыт текущий шаг и уже пройденные (например, презентация во время ДЗ) */ return !g.steps.some(function(s){ return (s.ok || s===g.cur) && s.view===k; }); };
 var ORIG_VHOME = vHome;
 vHome = function(){ var g = gateNow(); if(!g) return ORIG_VHOME();
   var m = me();
