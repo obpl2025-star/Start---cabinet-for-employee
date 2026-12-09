@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09h';
+var BUILD = '2026-12-09i';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -2413,9 +2413,14 @@ var REF_US_DEF = ['Слабый уровень подготовки','Дисци
 function trainersList(){ return (settings().trainers||[]).filter(Boolean); }
 function refList(kind){ var v = settings()[kind==='us'?'refUs':'refSelf']; return (v && v.length) ? v : (kind==='us' ? REF_US_DEF : REF_SELF_DEF); }
 /* результат финального теста из самого теста на сайте (тест «Финальный…» или со строгим режимом в программе) */
-function finAuto(iid){ var it = allItems().filter(function(x){ if(x.type!=='test' || !x.test) return false; var tt = test(x.test)||{}; return tt.strict || /финальн/i.test(x.title||tt.title||''); })[0];
+function finAuto(iid){ /* программа и тесты — по направлению группы стажёра, а не по выбранному слева */
+  var i0 = (S.interns||{})[iid] || {}; var d = gDir(i0.groupId) || activeDir();
+  var prog = (S.cAll||{})[dirPath('program', d)] || (d===activeDir() ? S.content.program : null);
+  var tsd = (S.cAll||{})[dirPath('tests', d)] || (d===activeDir() ? S.content.tests : null);
+  var T = (tsd && tsd.tests) || {}; var it = null;
+  ((prog && prog.days)||[]).forEach(function(dd){ (dd.items||[]).forEach(function(x){ if(it || x.type!=='test' || !x.test) return; var tt = T[x.test]||{}; if(tt.strict || /финальн/i.test(x.title||tt.title||'')) it = x; }); });
   if(!it) return null; var r = testRec(iid, it.test); if(!r || !r.attempts) return null;
-  var tt = test(it.test)||{}; var total = r.total || (tt.questions||[]).length; var pts = r.pts!=null ? Number(r.pts) : null;
+  var tt = T[it.test]||{}; var total = r.total || (tt.questions||[]).length; var pts = r.pts!=null ? Number(r.pts) : null;
   var pct = pts!=null && total ? Math.round(pts/total*100) : (r.best!=null ? Number(r.best) : null);
   return {pts:pts, total:total, pct:pct, pend:!!(r.pend && r.pend.length), fraud:r.fraud||'', pass:tt.passPts}; }
 function finPct(iid){ var p = prof(iid); var q = Number(p.finQ), ok = Number(p.finOk); if(q>0 && ok>=0) return Math.round(ok/q*100); var a = finAuto(iid); return a ? a.pct : null; }
