@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09d';
+var BUILD = '2026-12-09e';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -3921,7 +3921,7 @@ function logEv(type, extra){ if(!EX) return; EX.log.push({t:type, at:nowMs(), x:
 function violation(type){
   if(!exActive() || EX.paused || EX.finishing) return;
   /* стажёр с экранной клавиатурой (отметка osk в карточке): клик по клавиатуре забирает фокус у окна — не нарушение */
-  var me = S.interns && S.interns[S.iid]; if(me && me.osk && type==='переключился на другое окно'){ logEv('экранная клавиатура'); return; }
+  var me = S.interns && S.interns[S.iid]; if(me && me.osk && (type==='переключился на другое окно' || type==='вышел из полноэкранного режима')){ logEv('экранная клавиатура'); return; }
   logEv(type); EX.viol++;
   var limit = EX.tt.strict ? 3 : 999;
   if(EX.viol >= limit){ EX.fraud = 'Нарушения: '+EX.viol; finishExam(); return; }
