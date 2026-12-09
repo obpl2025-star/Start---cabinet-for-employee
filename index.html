@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09i';
+var BUILD = '2026-12-09j';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -2146,7 +2146,7 @@ function tResults(){
   if(!g) return head('Результаты','', seg)+'<div class="empty"><b>Сначала создайте группу</b></div>';
   var right = '<div class="row" style="align-items:flex-end">'+seg+groupPicker(false)+(mode==='surveys'?'':rHideBtn(gid));
   if(mode==='intern') return head('Результаты', esc(g.name)+' · карта стажёра', right+'</div>')+rIntern(gid);
-  if(mode==='att') return head('Результаты', esc(g.name)+' · присутствие на стажировке', right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-track-all">Все группы направления</button></div>')+rAtt(gid);
+  if(mode==='att') return head('Результаты', esc(g.name)+' · присутствие на стажировке', right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-track-all">Все группы направления</button><button class="btn" type="button" data-act="copy-fin" title="Стажёры со статусом «Прошёл фин.тест» или «Прошёл успешно»">Скопировать: прошли фин. тест</button></div>')+rAtt(gid);
   if(mode==='hw') return head('Результаты', (S.ui.hwAll?'Все группы направления':esc(g.name))+' · домашние задания', right+'<button class="btn" type="button" data-act="xl-hw">Выгрузить в Excel</button></div>')+rHw(gid);
   if(mode==='surveys') return head('Результаты', esc(g.name)+' · опросы', right+'<button class="btn" type="button" data-act="xl-surveys">Выгрузить в Excel</button></div>')+rSurveys(gid);
   return head('Результаты', esc(g.name)+(g.trainer?' · тренер '+esc(g.trainer):''), right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-group">Подробный Excel</button></div>')+rGroup(gid);
@@ -3490,6 +3490,11 @@ var A = {
   'xl-group': function(){ var gid = curGid(); if(gid) xlGroup(gid); },
   'xl-all': function(){ xlAll(); },
   'xl-intern': function(el){ if(S.interns[el.dataset.id]) xlIntern(el.dataset.id); },
+  'copy-fin': function(){ var gid = curGid(); var ls = internsOf(gid).filter(function(i){ var o = prof(i.id).outcome; return !i.suspended && (o==='fin' || o==='passed'); }).sort(function(a,b){ return String(a.name).localeCompare(String(b.name),'ru'); });
+    if(!ls.length){ toast('Нет стажёров со статусом «Прошёл фин.тест» или «Прошёл успешно»'); return; }
+    var txt = 'Прошли финальное тестирование\n'+ls.map(function(i, k){ return (k+1)+') '+String(i.name).replace(/\s+/g,' ').trim(); }).join('\n');
+    var fb = function(){ var ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); toast(ok ? 'Скопировано: '+ls.length+' чел.' : 'Не удалось скопировать'); };
+    try{ navigator.clipboard.writeText(txt).then(function(){ toast('Скопировано: '+ls.length+' чел.'); }, fb); }catch(e){ fb(); } },
   'xl-hw': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Домашние задания — '+(S.ui.hwAll?dirName(activeDir()):(g?g.name:'')), hwSheets(gid)); },
   'hw-all': function(el){ S.ui.hwAll = el.dataset.v==='1'; render(); },
   'xl-surveys': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Опросы — '+(g?g.name:'все группы'), surveySheets(gid)); },
