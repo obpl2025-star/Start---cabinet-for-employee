@@ -422,7 +422,7 @@ a.mat.link:hover{text-decoration:underline}
 .dirchip{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--accent-soft,#ede9fe);color:var(--accent-ink,#5b21b6);margin-left:6px;vertical-align:middle}
 
 .oc{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;border:0;cursor:pointer}
-.oc.passed{background:#d7f2e3;color:#146c43}.oc.self,.oc.us{background:#fde0e0;color:#a32121}.oc.none{background:var(--line2,#eee);color:var(--muted,#666)}.oc.need{background:#fff1cc;color:#8a5a00}
+.oc.passed{background:#d7f2e3;color:#146c43}.oc.fin{background:#dcd0f5;color:#4b2a9a}.oc.self,.oc.us{background:#fde0e0;color:#a32121}.oc.none{background:var(--line2,#eee);color:var(--muted,#666)}.oc.need{background:#fff1cc;color:#8a5a00}
 
 /* ---------- тёмная тема ---------- */
 html[data-theme=dark]{
@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09f';
+var BUILD = '2026-12-09h';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -2287,7 +2287,7 @@ function rAtt(gid){
   var ds = days();
   return '<section class="card" aria-labelledby="h-att"><div class="stack" style="gap:4px"><h2 id="h-att">Присутствие по дням</h2><span class="small muted">Нажмите на клетку: — не отмечено → ✓ присутствовал → ✕ отсутствовал (следующие дни отметятся «не был» автоматически). «Все ✓» отмечает присутствующими всех, у кого день ещё не отмечен.</span></div>'+
     '<div class="table-wrap"><table class="attgrid"><thead><tr><th>Стажёр</th>'+ds.map(function(d, di){ return '<th><span title="'+esc(d.title)+'">День '+(di+1)+'</span><br><button class="linkbtn small" type="button" data-act="att-day-all" data-d="'+esc(d.id)+'">все ✓</button></th>'; }).join('')+'<th>Был</th><th>Не был</th><th>Итог прохождения</th><th>Фин. тест</th></tr></thead><tbody>'+
-    list.map(function(i){ var c = attCount(i.id); return '<tr'+(rankOut(i)?' style="opacity:.6"':'')+'><td><b>'+esc(i.name)+'</b>'+outChips(i)+(prof(i.id).geo?'<br><span class="small muted">'+esc(prof(i.id).geo)+'</span>':'')+'</td>'+ds.map(function(d, di){ return '<td>'+attBtn(i.id, d, di)+'</td>'; }).join('')+'<td class="num"><b>'+c.y+'</b></td><td class="num'+(c.n?' pct-bad':'')+'">'+c.n+'</td><td>'+ocChip(i.id)+'</td><td class="num">'+(finPct(i.id)==null?'<span class="muted">—</span>':finPct(i.id)+'%<br><span class="small muted">'+prof(i.id).finOk+' из '+prof(i.id).finQ+'</span>')+'</td></tr>'; }).join('')+
+    list.map(function(i){ var c = attCount(i.id); return '<tr'+(rankOut(i)?' style="opacity:.6"':'')+'><td><b>'+esc(i.name)+'</b>'+outChips(i)+(prof(i.id).geo?'<br><span class="small muted">'+esc(prof(i.id).geo)+'</span>':'')+'</td>'+ds.map(function(d, di){ return '<td>'+attBtn(i.id, d, di)+'</td>'; }).join('')+'<td class="num"><b>'+c.y+'</b></td><td class="num'+(c.n?' pct-bad':'')+'">'+c.n+'</td><td>'+ocChip(i.id)+'</td><td class="num">'+finCell(i.id)+'</td></tr>'; }).join('')+
     '</tbody></table></div></section>';
 }
 function rGroup(gid){
@@ -2406,13 +2406,24 @@ function rSurveys(gid){
 
 
 /* ---------- тренеры групп, итог стажировки, финальное тестирование ---------- */
-var OC = {passed:'Прошёл успешно', self:'Отказ от стажёра', us:'Отказ от нас'};
+var OC = {passed:'Прошёл успешно', fin:'Прошёл фин.тест', self:'Отказ от стажёра', us:'Отказ от нас'};
 var OC_X = {passed:'Прошел', self:'Отказ от стажера', us:'Отказ от нас'};
 var REF_SELF_DEF = ['Без причины','Не уверен, что потянет / сложно','Не подходит сфера','Не нужна работа','Не рассматривает работу','Отсутствие ПК / гарнитуры','Слабая скорость интернета','Произошёл форс-мажор','Другое'];
 var REF_US_DEF = ['Слабый уровень подготовки','Дисциплина — пропадает','Не сдал финальное тестирование','Другое'];
 function trainersList(){ return (settings().trainers||[]).filter(Boolean); }
 function refList(kind){ var v = settings()[kind==='us'?'refUs':'refSelf']; return (v && v.length) ? v : (kind==='us' ? REF_US_DEF : REF_SELF_DEF); }
-function finPct(iid){ var p = prof(iid); var q = Number(p.finQ), ok = Number(p.finOk); return q>0 && ok>=0 ? Math.round(ok/q*100) : null; }
+/* результат финального теста из самого теста на сайте (тест «Финальный…» или со строгим режимом в программе) */
+function finAuto(iid){ var it = allItems().filter(function(x){ if(x.type!=='test' || !x.test) return false; var tt = test(x.test)||{}; return tt.strict || /финальн/i.test(x.title||tt.title||''); })[0];
+  if(!it) return null; var r = testRec(iid, it.test); if(!r || !r.attempts) return null;
+  var tt = test(it.test)||{}; var total = r.total || (tt.questions||[]).length; var pts = r.pts!=null ? Number(r.pts) : null;
+  var pct = pts!=null && total ? Math.round(pts/total*100) : (r.best!=null ? Number(r.best) : null);
+  return {pts:pts, total:total, pct:pct, pend:!!(r.pend && r.pend.length), fraud:r.fraud||'', pass:tt.passPts}; }
+function finPct(iid){ var p = prof(iid); var q = Number(p.finQ), ok = Number(p.finOk); if(q>0 && ok>=0) return Math.round(ok/q*100); var a = finAuto(iid); return a ? a.pct : null; }
+function finCell(iid){ var p = prof(iid); var q = Number(p.finQ), ok = Number(p.finOk);
+  if(q>0 && ok>=0) return Math.round(ok/q*100)+'%<br><span class="small muted">'+p.finOk+' из '+p.finQ+'</span>';
+  var a = finAuto(iid); if(!a) return '<span class="muted">—</span>';
+  var ok2 = a.pass!=null && a.pts!=null ? a.pts >= a.pass : null;
+  return '<b style="color:'+(ok2===false?'var(--danger)':ok2?'var(--ok-ink,#146c43)':'inherit')+'">'+(a.pts!=null?String(a.pts).replace('.',',')+' из '+a.total:a.pct+'%')+'</b><br><span class="small muted">'+(a.pct!=null?a.pct+'%':'')+(a.pend?' · на проверке':'')+(a.fraud?' · нарушения':'')+'</span>'; }
 function ocNeeds(iid){ var p = prof(iid); return !p.outcome && days().some(function(d){ return manAtt(iid, d.id)==='no'; }); }
 function ocChip(iid){ var p = prof(iid); var k = p.outcome; var t = k ? OC[k] : (ocNeeds(iid) ? 'Укажите итог' : '—');
   return '<button type="button" class="oc '+(k||(ocNeeds(iid)?'need':'none'))+'" data-act="oc-open" data-id="'+esc(iid)+'" title="'+esc((p.reason?'Причина: '+p.reason:'Итог прохождения — нажмите, чтобы изменить'))+'">'+esc(t)+'</button>'+(p.reason && k!=='passed' ? '<br><span class="small muted">'+esc(p.reason)+'</span>' : ''); }
@@ -2421,12 +2432,12 @@ function ocForm(iid, pre){ var p = prof(iid); var k = f(pre+'oc', p.outcome||'')
   return '<label class="field">Итог прохождения<select id="'+pre+'oc" data-keep data-act-change="oc-kind"><option value="">— не выбран —</option>'+Object.keys(OC).map(function(x){ return '<option value="'+x+'"'+(k===x?' selected':'')+'>'+OC[x]+'</option>'; }).join('')+'</select></label>'+
     (reasons.length ? '<label class="field">Причина отказа<select id="'+pre+'rs" data-keep><option value="">— выберите причину —</option>'+reasons.map(function(r){ return '<option'+(f(pre+'rs', p.reason||'')===r?' selected':'')+'>'+esc(r)+'</option>'; }).join('')+'</select></label>' : '')+
     '<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="field" style="flex:1;min-width:0">Фин. тест: задано вопросов<input id="'+pre+'fq" data-keep type="number" min="0" max="500" value="'+esc(f(pre+'fq', p.finQ==null?'':p.finQ))+'"></label><label class="field" style="flex:1;min-width:0">Правильных ответов<input id="'+pre+'fo" data-keep type="number" min="0" max="500" value="'+esc(f(pre+'fo', p.finOk==null?'':p.finOk))+'"></label></div>'+
-    '<span class="small muted">Результат финального тестирования: <b>'+(fp==null?'—':fp+'%')+'</b> (считается сам: правильных / задано).</span>'; }
+    '<span class="small muted">Результат финального тестирования: <b>'+(fp==null?'—':fp+'%')+'</b> (берётся из финального теста на сайте; поля выше заполняйте, только если тест сдавали вне сайта).</span>'; }
 function ocSave(iid, pre){ var p = prof(iid); var k = f(pre+'oc', p.outcome||''); var rs = f(pre+'rs', p.reason||''); var q = String(f(pre+'fq', p.finQ==null?'':p.finQ)).trim(), ok = String(f(pre+'fo', p.finOk==null?'':p.finOk)).trim();
   if(!k && days().some(function(d){ return attOf(iid, d.id)==='no'; })){ toast('Стажёр пропустил день — выберите итог: «Отказ от стажёра» или «Отказ от нас»'); return false; }
   if((k==='self'||k==='us') && (!rs || refList(k).indexOf(rs)<0)){ toast('Выберите причину отказа'); return false; }
   if(q!=='' && ok!=='' && Number(ok) > Number(q)){ toast('Правильных ответов не может быть больше, чем задано вопросов'); return false; }
-  if(k==='passed'){ var miss = days().filter(function(d){ return attOf(iid, d.id)!=='yes'; }); if(miss.length){ toast('«Прошёл успешно» — только если стажёр был на всех днях. Не отмечено или пропущено: день '+miss.map(function(d){ return days().indexOf(d)+1; }).join(', ')); return false; } if(q===''||ok===''){ toast('Для «Прошёл успешно» внесите результат финального тестирования'); return false; } }
+  if(k==='passed'){ var miss = days().filter(function(d){ return attOf(iid, d.id)!=='yes'; }); if(miss.length){ toast('«Прошёл успешно» — только если стажёр был на всех днях. Не отмечено или пропущено: день '+miss.map(function(d){ return days().indexOf(d)+1; }).join(', ')); return false; } if((q===''||ok==='') && !finAuto(iid)){ toast('Для «Прошёл успешно» нужен результат финального теста: стажёр его ещё не сдавал — внесите вручную'); return false; } }
   saveProfile(iid, {outcome:k||null, reason:(k==='self'||k==='us')?rs:null, finQ:q===''?null:Number(q), finOk:ok===''?null:Number(ok), ocAt:Date.now()}).then(function(){ ['oc','rs','fq','fo'].forEach(function(x){ delete S.form[pre+x]; }); toast('Итог стажировки сохранён'); render(); });
   return true; }
 function linesArea(id, key, def, ph){ var d = draft('settings'); var v = d[key] && d[key].length ? d[key] : def; return '<textarea id="'+id+'" class="input" rows="'+Math.max(4, v.length+1)+'" data-lines="'+key+'" placeholder="'+esc(ph||'')+'">'+esc(v.join('\n'))+'</textarea>'; }
