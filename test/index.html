@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09b';
+var BUILD = '2026-12-09c';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -3947,7 +3947,19 @@ function blockEv(e){
 document.addEventListener('keydown', blockEv, true);
 document.addEventListener('change', function(e){ if(e.target && e.target.id==='ex-agree') S.ui.exAgree = e.target.checked; }, true);
 document.addEventListener('visibilitychange', function(){ if(document.hidden) violation('ушёл со вкладки'); });
-window.addEventListener('blur', function(){ setTimeout(function(){ if(!document.hidden && !document.hasFocus()) violation('переключился на другое окно'); }, 300); });
+/* смена раскладки (Win+Пробел, Alt+Shift, Ctrl+Shift) на Windows открывает системное окно языка и забирает фокус — это не нарушение */
+var LAYOUT_AT = 0;
+document.addEventListener('keydown', function(e){ var k = String(e.key||''); if(k==='Meta' || k==='OS' || (k===' ' && e.metaKey) || (e.altKey && (k==='Shift' || e.shiftKey)) || (e.ctrlKey && (k==='Shift' || e.shiftKey)) || (e.shiftKey && (k==='Alt' || k==='Control'))) LAYOUT_AT = nowMs(); }, true);
+window.addEventListener('blur', function(){
+  setTimeout(function(){
+    if(document.hidden || document.hasFocus()) return;
+    if(nowMs() - LAYOUT_AT < 2500){ /* ждём: окно языка закроется и фокус вернётся */
+      setTimeout(function(){ if(!document.hidden && !document.hasFocus()) violation('переключился на другое окно'); else if(exActive()) logEv('смена раскладки'); }, 5000);
+      return;
+    }
+    violation('переключился на другое окно');
+  }, 300);
+});
 document.addEventListener('fullscreenchange', function(){ if(exActive() && EX.tt.strict && !document.fullscreenElement) violation('вышел из полноэкранного режима'); });
 window.addEventListener('beforeprint', function(){ if(exActive()) logEv('печать'); });
 window.addEventListener('beforeunload', function(e){ if(exActive()){ e.preventDefault(); e.returnValue=''; } });
