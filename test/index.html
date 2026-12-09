@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09e';
+var BUILD = '2026-12-09f';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -3897,6 +3897,7 @@ function buildRec(tt, prev, res, ex){
     sc:res.sc, cm:res.cm, pend:res.pend||[], dlg:res.dlg||{}, ai:!!res.ai, pts:pts, total:total,
     log:ex.log.slice(-200), viol:ex.viol, fraud:ex.fraud||'', dur:at-(ex.t0||at),
     hist:(prev.hist||[]).concat([{pct:pct, at:at}]).slice(-20)};
+  if(prev.fraud || prev.fbUsed) rec.fbUsed = true;
   if(!prev.attempts || pct >= (prev.best||0)){ rec.bsc = res.sc; rec.bans = ans; rec.btxt = txt; rec.bcm = res.cm; rec.bat = at; }
   return rec;
 }
@@ -3916,6 +3917,8 @@ function callGrade(body){
 
 /* ---------- защита от списывания ---------- */
 var EX = null; /* активная попытка */
+/* попыток с учётом дополнительной: если попытка завершилась из-за нарушений, даётся ещё одна (один раз на тест) */
+function exMax(tt, rec){ return ((tt && tt.attempts)||1) + (rec && (rec.fraud || rec.fbUsed) ? 1 : 0); }
 function exActive(){ return !!(EX && S.ui.test && S.ui.test.ex === EX && EX.running && S.role==='intern'); }
 function logEv(type, extra){ if(!EX) return; EX.log.push({t:type, at:nowMs(), x:extra||''}); }
 function violation(type){
@@ -4082,7 +4085,7 @@ function rulesHtml(tt){
 testPanel = function(t){
   var tt = test(t.tid); if(!isExam(tt)) return ORIG_PANEL(t);
   var rec = P().tests && P().tests[t.tid];
-  var attemptsLeft = (tt.attempts||1) - ((rec && rec.attempts)||0);
+  var attemptsLeft = exMax(tt, rec) - ((rec && rec.attempts)||0);
   if(t.grading) return '<section class="card" '+CARD+' aria-live="polite"><h2>Проверяем ответы…</h2><p class="muted" style="margin:0">Это занимает до минуты. Не закрывайте страницу.</p></section>';
   if(t.ex && t.ex.running) return examQ(t.ex);
   if(rec && rec.sc && (attemptsLeft<=0 || t.done)) return resultView(tt, rec);
@@ -4132,7 +4135,7 @@ function resultView(tt, rec){
     (st ? '<span class="chip '+st.k+'" style="align-self:flex-start">'+esc(st.t)+'</span>' : '')+
     (rec.pend && rec.pend.length ? '<p class="muted" style="margin:0">Часть открытых ответов проверит тренер — итог обновится.</p>' : '')+
     (tt.strict ? '<p class="muted" style="margin:0">Итоговое решение о допуске принимает тренер.</p>' : '')+rows+
-    (function(){ var left = (tt.attempts||1) - (rec.attempts||0); return left>0 && !tt.strict ? '<p class="small" style="margin:0">Осталось попыток: '+left+'. В зачёт идёт лучший результат.</p><div class="row" style="gap:8px"><button class="btn primary" type="button" data-act="ex-again">Пройти ещё раз</button><button class="btn" type="button" data-act="test-close">Готово</button></div>' : '<button class="btn primary" style="align-self:flex-start" type="button" data-act="test-close">Готово</button>'; })()+'</section>';
+    (function(){ var left = exMax(tt, rec) - (rec.attempts||0); return left>0 && (!tt.strict || rec.fraud) ? '<p class="small" style="margin:0">Осталось попыток: '+left+'. В зачёт идёт лучший результат.</p><div class="row" style="gap:8px"><button class="btn primary" type="button" data-act="ex-again">Пройти ещё раз</button><button class="btn" type="button" data-act="test-close">Готово</button></div>' : '<button class="btn primary" style="align-self:flex-start" type="button" data-act="test-close">Готово</button>'; })()+'</section>';
 }
 
 /* ---------- действия ---------- */
@@ -4263,7 +4266,7 @@ function hwStatus(iid){
     var tt = test(it.test); var r = (p.tests||{})[it.test];
     if(!r) { out.push({it:it, k:'none', t:'не сдано'}); return; }
     if(r.pend && r.pend.length) { out.push({it:it, k:'pend', t:'на проверке'}); return; }
-    var need = (tt && tt.pass) || 80; var left = ((tt && tt.attempts)||1) - (r.attempts||0);
+    var need = (tt && tt.pass) || 80; var left = exMax(tt, r) - (r.attempts||0);
     if((r.best||0) < need) out.push({it:it, k:'low', t:(r.best||0)+'% из '+need+'%'+(left>0?' · есть попытка':' · попыток нет'), best:r.best||0}); });
   return out;
 }
