@@ -750,7 +750,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-09j';
+var BUILD = '2026-12-16a';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -2152,7 +2152,10 @@ function tResults(){
   return head('Результаты', esc(g.name)+(g.trainer?' · тренер '+esc(g.trainer):''), right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-group">Подробный Excel</button></div>')+rGroup(gid);
 }
 /* ---------- Результаты: домашние задания — ошибки по стажёрам и рейтинг вопросов ---------- */
-function hwTests(){ var seen = {}; return hwItems().filter(function(it){ if(it.type!=='test' || !it.test || !test(it.test) || seen[it.test]) return false; seen[it.test] = 1; return true; }); }
+function hwTests(){ var seen = {}; /* домашние задания + финальный тест (его можно выбрать отдельно, в «все ДЗ» он не входит) */
+  return allItems().filter(function(it){ if(it.type!=='test' || !it.test || !test(it.test) || seen[it.test]) return false;
+    var tt = test(it.test); var hw = /домашн/i.test(it.title||''); var fin = !hw && (tt.strict || /финальн/i.test(it.title||tt.title||''));
+    if(!hw && !fin) return false; seen[it.test] = 1; it.fin = fin; return true; }); }
 function hwQT(q){ return (q && q.type) || 'closed'; }
 /* оценки по вопросам лучшей попытки: 1 — верно, 0 — неверно, дробь — частично (ИИ-проверка), null — ждёт проверки */
 function hwRes(r, tt){ if(!r) return null; var useB = (r.bsc || r.bans) && r.last!=null && r.last < (r.best||0); /* последняя попытка хуже лучшей — берём сохранённую лучшую */
@@ -2167,7 +2170,7 @@ function hwScope(gid){ var gids = S.ui.hwAll ? groupList().map(function(g){ retu
   gids.forEach(function(x){ rList(x).forEach(function(i){ out.push(i); }); }); return out; }
 function hwData(gid){
   var all = hwTests(); var sel = S.ui.hwT && all.some(function(t){ return t.test===S.ui.hwT; }) ? S.ui.hwT : '';
-  var tl = sel ? all.filter(function(t){ return t.test===sel; }) : all; var list = hwScope(gid);
+  var tl = sel ? all.filter(function(t){ return t.test===sel; }) : all.filter(function(t){ return !t.fin; }); var list = hwScope(gid);
   var qs = {}, people = [];
   list.forEach(function(i){ var row = {i:i, res:[], wrong:[], done:0};
     tl.forEach(function(t){ var tt = test(t.test); var r = testRec(i.id, t.test); var rs = hwRes(r, tt);
@@ -2187,7 +2190,7 @@ function rHw(gid){
   var d = hwData(gid);
   if(!d.all.length) return '<div class="empty"><b>В программе этого направления нет домашних заданий</b><span class="muted">Домашним заданием считается тест, в названии которого есть слово «домашнее».</span></div>';
   var bar = '<div class="row" style="align-items:flex-end;margin-bottom:16px">'+
-    '<label class="field" style="min-width:280px">Домашнее задание<select id="hw-t" data-act-change="hw-t"><option value="">Все домашние задания ('+d.all.length+')</option>'+d.all.map(function(t){ return '<option value="'+esc(t.test)+'"'+(t.test===d.sel?' selected':'')+'>'+esc(t.title)+' · день '+(t.dayIdx+1)+'</option>'; }).join('')+'</select></label>'+
+    '<label class="field" style="min-width:280px">Задание<select id="hw-t" data-act-change="hw-t"><option value="">Все домашние задания ('+d.all.filter(function(t){ return !t.fin; }).length+')</option>'+d.all.map(function(t){ return '<option value="'+esc(t.test)+'"'+(t.test===d.sel?' selected':'')+'>'+esc(t.title)+' · день '+(t.dayIdx+1)+'</option>'; }).join('')+'</select></label>'+
     '<div class="seg" role="group" aria-label="Охват"><button type="button" class="'+(S.ui.hwAll?'':'on')+'" data-act="hw-all" data-v="0" aria-pressed="'+!S.ui.hwAll+'">Эта группа</button><button type="button" class="'+(S.ui.hwAll?'on':'')+'" data-act="hw-all" data-v="1" aria-pressed="'+!!S.ui.hwAll+'">Все группы направления</button></div></div>';
   var did = d.people.filter(function(x){ return x.done; });
   var pass = did.filter(function(x){ return x.res.every(function(z){ return z.r && z.r.passed; }); }).length;
@@ -3495,7 +3498,7 @@ var A = {
     var txt = 'Прошли финальное тестирование\n'+ls.map(function(i, k){ return (k+1)+') '+String(i.name).replace(/\s+/g,' ').trim(); }).join('\n');
     var fb = function(){ var ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); toast(ok ? 'Скопировано: '+ls.length+' чел.' : 'Не удалось скопировать'); };
     try{ navigator.clipboard.writeText(txt).then(function(){ toast('Скопировано: '+ls.length+' чел.'); }, fb); }catch(e){ fb(); } },
-  'xl-hw': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Домашние задания — '+(S.ui.hwAll?dirName(activeDir()):(g?g.name:'')), hwSheets(gid)); },
+  'xl-hw': function(){ var gid = curGid(); var g = S.groups[gid]; var ft = hwTests().filter(function(t){ return t.test===S.ui.hwT && t.fin; })[0]; xlSave((ft?'Финальный тест — ':'Домашние задания — ')+(S.ui.hwAll?dirName(activeDir()):(g?g.name:'')), hwSheets(gid)); },
   'hw-all': function(el){ S.ui.hwAll = el.dataset.v==='1'; render(); },
   'xl-surveys': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Опросы — '+(g?g.name:'все группы'), surveySheets(gid)); },
 
