@@ -136,6 +136,8 @@ h3{font-size:16px;font-weight:600}
 .npanel .ni:not(.new) .ic{background:var(--line2);color:var(--faint)}
 .mand{background:var(--warn-soft);border:1px solid #F0D29B;border-radius:16px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 @media (max-width:700px){.nbell{top:10px;right:10px}.npanel{top:64px;right:8px}}
+/* в открытом симуляторе колокольчик не должен перекрывать кнопку «Закрыть симулятор» */
+body:has(#player .player) .nbell,body:has(#player .player) .npanel{display:none}
 .att.auto{border:1px dashed currentColor;opacity:.85}
 .attn-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line2);flex-wrap:wrap}
 .attn-row .why{display:flex;gap:6px;flex-wrap:wrap}
@@ -750,7 +752,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-16a';
+var BUILD = '2026-12-22a';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
