@@ -19,6 +19,6 @@ window.START_CONFIG = {
 document.addEventListener('DOMContentLoaded', function(){
   var b = document.createElement('div');
   b.textContent = 'ТЕСТОВАЯ ВЕРСИЯ · отдельная тестовая база, рабочие данные не затрагиваются';
-  b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#d32f2f;color:#fff;font:600 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 8px;pointer-events:none';
-  document.body.appendChild(b);
+  b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#d32f2f;color:#fff;font:600 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 8px;pointer-events:none';
+  document.body.appendChild(b); document.body.style.paddingTop = b.offsetHeight + 'px'; // сверху, чтобы не закрывать нижнюю панель на телефоне
 });
