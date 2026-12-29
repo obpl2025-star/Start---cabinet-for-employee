@@ -724,6 +724,21 @@ body.trainer{--rail:222px;--gap:16px;--radius:15px;--base-shadow:0 2px 3px #201d
 .stageColumn span{white-space:nowrap}.stageColumn.finish{min-width:51px}.riskReason+.riskReason{margin-top:4px}.riskPeople td.num{white-space:nowrap}.riskPeople td:first-child{min-width:154px}.rkc button.card:hover{border-color:var(--accent)}.trainer .riskPeople tbody tr:hover{background:var(--surface2)}
 @media(max-width:700px){.stageBars{gap:3px;padding-inline:0}.stageColumn{min-width:36px}.stageColumn.finish{min-width:43px}.stageColumn b{font-size:14px}.stageColumn .track{width:30px}}
 
+/* Рабочее место: вопросы заявки, печать, интернет */
+.pcq{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pcq legend{font-weight:600;font-size:14px;padding:0 4px}
+.pcq label{display:flex;gap:10px;align-items:center;min-height:32px;font-size:14px;cursor:pointer}
+.pcq input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+.tpbox{position:relative;border:2px solid var(--line);border-radius:14px;background:var(--card,var(--bg));cursor:text}
+.tpbox:focus-within{border-color:var(--accent)}
+.tptext{max-height:172px;overflow:hidden;padding:16px 18px;font-size:20px;line-height:1.75;letter-spacing:.01em;overflow-wrap:anywhere;position:relative}
+.tptext i{font-style:normal;color:var(--ok-ink)}
+.tptext b{font-weight:400;border-radius:3px;background:var(--accent);color:#fff;white-space:pre-wrap}
+.tptext b.er{background:var(--danger)}
+.tpbox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;padding:0;margin:0;cursor:text}
+.pcnums{display:flex;gap:12px;flex-wrap:wrap}
+.pcnums>div{flex:1 1 110px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.pcnums b{font-size:24px;font-variant-numeric:tabular-nums}
 </style>
 
 <style>body{margin:0}img{max-width:100%}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
@@ -854,7 +869,7 @@ var TONE_ORDER = ['theory','practice','check','summary','crm','org','meeting'];
 function toneOf(it){ return it && TONES[it.tone] ? it.tone : 'none'; }
 function slideRef(it){ if(!it.deck || !it.slide) return ''; return 'Слайд '+it.slide+(it.slideTo && it.slideTo>it.slide ? '–'+it.slideTo : ''); }
 function toneLegend(items){ var used = {}; (items||[]).forEach(function(i){ if(TONES[i.tone]) used[i.tone]=1; }); var ks = TONE_ORDER.filter(function(t){ return used[t]; }); if(!ks.length) return ''; return '<div class="legend" aria-label="Цвета блоков">'+ks.map(function(t){ return '<span class="lg tone-'+t+'"><i aria-hidden="true"></i>'+esc(TONES[t])+'</span>'; }).join('')+'</div>'; }
-var TABS = [['home','Главная'],['plan','План обучения'],['sims','Тренажёры'],['sim','Симулятор'],['tests','Тесты'],['surveys','Опросы'],['pres','Презентация'],['kb','База знаний'],['crit','Критические ошибки'],['org','Структура компании'],['progress','Мой прогресс']];
+var TABS = [['home','Главная'],['plan','План обучения'],['sims','Тренажёры'],['sim','Симулятор'],['tests','Тесты'],['surveys','Опросы'],['pres','Презентация'],['kb','База знаний'],['crit','Критические ошибки'],['org','Структура компании'],['pc','Рабочее место'],['progress','Мой прогресс']];
 
 /* ---------- content accessors ---------- */
 function days(){ return (S.content.program && S.content.program.days) || []; }
@@ -964,7 +979,7 @@ window.addEventListener('online', function(){ flushProgress(); });
 
 /* ---------- версия сайта: вкладка со старой версией сама перезагружается ----------
    При каждой выкладке BUILD и файл version.txt меняются вместе. */
-var BUILD = '2026-12-23a';
+var BUILD = '2026-12-29a';
 function checkBuild(){
   if(!window.fetch || S.stale) return;
   fetch('version.txt?t='+Date.now(), {cache:'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
@@ -1387,6 +1402,7 @@ function tIntern(){
       '<section class="card"><div class="row between"><h2 style="font-size:17px">Работа над ошибками</h2><span class="small muted">'+(rv.next?'следующий повтор — '+esc(fmtTime(rv.next)):'')+'</span></div>'+
         (rv.total?'<span>'+rv.total+' '+plural(rv.total,'вопрос','вопроса','вопросов')+' на повтор · исправлено '+rv.fixed+' · осталось '+(rv.total-rv.fixed)+'</span><div class="revbar"><i style="width:'+Math.round(rv.fixed/rv.total*100)+'%"></i></div>':'<span class="muted">Ошибок в тестах пока нет — повторять нечего.</span>')+'</section>'+
     '</div><div class="stack" style="flex:1 1 280px;max-width:380px;gap:16px">'+
+      pcCard(iid)+
       '<section class="card"><label class="field" style="color:var(--fg);font-size:17px;font-weight:700">Заметки тренера<textarea id="card-note" data-keep rows="5" class="input" style="padding:10px 12px;min-height:110px">'+esc(f('card-note', pr.tnote||''))+'</textarea></label><button class="btn sm" type="button" data-act="card-note-save" data-id="'+esc(iid)+'" style="align-self:flex-start">Сохранить заметку</button>'+(pr.tnoteAt?'<span class="small muted">сохранено '+esc(fmtTime(pr.tnoteAt))+'</span>':'')+'</section>'+
       '<section class="card"><h2 style="font-size:17px">Итог стажировки</h2><button class="btn sm" type="button" data-act="oc-open" data-id="'+esc(iid)+'" style="align-self:flex-start">'+(pr.outcome?'Изменить итог':'Проставить итог')+'</button></section>'+
       achCard(iid, 'Достижения')+phCard(iid)+
@@ -1555,6 +1571,7 @@ function viewApply(){
       '<label class="field">Пароль ещё раз<input id="ap-pw2" data-keep type="password" autocomplete="new-password" value="'+esc(f('ap-pw2'))+'"></label>'+
       '<label class="field">Телефон или Telegram<input id="ap-contact" data-keep autocomplete="tel" value="'+esc(f('ap-contact'))+'" placeholder="+373… или @username"></label>'+
       '<label class="field">Комментарий для тренера (необязательно)<input id="ap-note" data-keep value="'+esc(f('ap-note'))+'" placeholder="например, направление Софт, старт с 27.10"></label>'+
+      pcQuizForm()+
       (S.ui.apErr ? '<p class="err" role="alert" style="margin:0">'+esc(S.ui.apErr)+'</p>' : '')+
       '<div class="row"><button class="btn primary" type="submit" style="flex:1"'+(S.ui.busy?' disabled':'')+'>Отправить заявку</button><button class="btn" type="button" data-act="apply-cancel">Назад ко входу</button></div>'+
     '</form></div></div>';
@@ -1587,7 +1604,7 @@ function requestsBlock(){
   var rows = pend.map(function(r){
     var gsel = gl.length ? '<select id="rq-g-'+esc(r.id)+'" data-keep class="input" style="width:auto;min-width:200px" aria-label="Группа для '+esc(r.name)+'">'+gl.map(function(g){ return '<option value="'+esc(g.id)+'"'+(f('rq-g-'+r.id, curGid())===g.id?' selected':'')+'>'+esc(dirName(g.dir||'soft'))+' · '+esc(g.name)+'</option>'; }).join('')+'</select>' : '<span class="small err">Сначала создайте группу</span>';
     var rejOpen = S.ui.rejOpen===r.id;
-    return '<div class="ed" style="gap:10px"><div class="row between" style="align-items:flex-start"><div class="stack" style="gap:2px;min-width:0;flex:1 1 260px"><b>'+esc(r.name)+'</b><span class="small muted">Логин '+esc(r.login)+(r.contact?' · '+esc(r.contact):'')+' · '+fmtTime(r.at)+'</span>'+(r.note?'<span class="small">'+esc(r.note)+'</span>':'')+'</div>'+
+    return '<div class="ed" style="gap:10px"><div class="row between" style="align-items:flex-start"><div class="stack" style="gap:2px;min-width:0;flex:1 1 260px"><b>'+esc(r.name)+'</b><span class="small muted">Логин '+esc(r.login)+(r.contact?' · '+esc(r.contact):'')+' · '+fmtTime(r.at)+'</span>'+(r.note?'<span class="small">'+esc(r.note)+'</span>':'')+pcQuizNote(r.qz)+'</div>'+
       (rejOpen ? '<div class="row" style="flex:1 1 320px"><input id="rq-r-'+esc(r.id)+'" data-keep class="input" style="flex:1;min-width:0" placeholder="Причина (увидит заявитель)" value="'+esc(f('rq-r-'+r.id))+'"><button class="btn sm danger" type="button" data-act="req-reject" data-id="'+esc(r.id)+'">Отклонить</button><button class="btn sm" type="button" data-act="req-reject-cancel">Отмена</button></div>'
         : '<div class="row">'+gsel+'<button class="btn sm primary" type="button" data-act="req-approve" data-id="'+esc(r.id)+'"'+(gl.length?'':' disabled')+'>Одобрить</button><button class="btn sm" type="button" data-act="req-reject-open" data-id="'+esc(r.id)+'">Отклонить</button></div>')+
     '</div></div>';
@@ -1610,7 +1627,7 @@ Object.assign(uiPaths,{
  pin:'M4 5H20M8 5V11L5 15H19L16 11V5M12 15V21'
 });
 function navGlyph(v){
- return ({home:'home',plan:'plan',tests:'check',progress:'graph',sims:'audio',sim:'slide',pres:'slide',surveys:'check',kb:'book',crit:'alert',org:'people','t-pult':'board','t-access':'people','t-risk':'wave','t-roll':'check','t-pres':'slide','t-morning':'plan','t-results':'graph','t-honor':'medal','t-settings':'sliders','t-sim':'audio','t-crit':'alert'})[v]||'more';
+ return ({home:'home',plan:'plan',tests:'check',progress:'graph',sims:'audio',sim:'slide',pres:'slide',surveys:'check',kb:'book',crit:'alert',org:'people',pc:'board','t-pult':'board','t-access':'people','t-risk':'wave','t-roll':'check','t-pres':'slide','t-morning':'plan','t-results':'graph','t-honor':'medal','t-settings':'sliders','t-sim':'audio','t-crit':'alert'})[v]||'more';
 }
 function mobileBar(){
  var links=S.role==='trainer'?[['t-access','Группа'],['t-roll','Явка'],['t-morning','Отчёты'],['t-results','Итоги']]:[['home','Главная'],['plan','План'],['tests','Тесты'],['progress','Прогресс']].filter(function(t){return !tabHidden(t[0]);});
@@ -1641,7 +1658,7 @@ function viewShell(){
       '<div class="nav">'+TABS.filter(function(t){ return !tabHidden(t[0]) && (t[0]!=='sim' || simAvail()) && (t[0]!=='crit' || critAvail()); }).map(function(t){ return navItem(t[0], tabTitle(t[0]), t[0]==='pres'?liveTag:null); }).join('')+'</div>'+
       themeSw()+'<div class="me"><div class="ava">'+esc(initials(m.name))+'</div><div class="who"><b>'+esc(m.name)+'</b><small>'+esc(dirName(activeDir()))+' · день '+(dIdx+1)+' из '+days().length+'</small></div><button type="button" data-act="logout">Выйти</button></div>'+
     '</nav>';
-    body = ({home:vHome, plan:vPlan, sims:vSims, sim:vSim, tests:vTests, surveys:vSurveys, pres:vPres, kb:vKb, crit:vCrit, org:vOrg, progress:vProgress}[S.view] || vHome)();
+    body = ({home:vHome, plan:vPlan, sims:vSims, sim:vSim, tests:vTests, surveys:vSurveys, pres:vPres, kb:vKb, crit:vCrit, org:vOrg, pc:vPc, progress:vProgress}[S.view] || vHome)();
   } else {
     var curG = curGid(); var inDir = function(gid){ return !!gid && gid===curG; };
     var anyLive = Object.keys(S.live).some(function(k){ return inDir(k) && S.live[k] && S.live[k].active; });
@@ -2537,7 +2554,7 @@ function questionStats(tid, iids){
 }
 function tResults(){
   var mode = S.ui.rmode || 'group';
-  var segs = [['all','Все группы'],['group','Группа'],['att','Присутствие'],['intern','Стажёр'],['hw','Домашние задания'],['surveys','Опросы']];
+  var segs = [['all','Все группы'],['group','Группа'],['att','Присутствие'],['intern','Стажёр'],['hw','Домашние задания'],['surveys','Опросы'],['pc','Рабочее место']];
   var seg = '<div class="seg resultModes" role="group" aria-label="Режим">'+segs.map(function(x){ return '<button type="button" class="'+(mode===x[0]?'on':'')+'" data-act="rmode" data-m="'+x[0]+'" aria-pressed="'+(mode===x[0])+'">'+x[1]+'</button>'; }).join('')+'</div>';
   if(mode==='all') return head('Результаты','Сравнение групп', '<div class="row" style="align-items:flex-end">'+seg+'<button class="btn primary" type="button" data-act="xl-track-all">Выгрузить стажировки</button><button class="btn" type="button" data-act="xl-all">Сравнение в Excel</button></div>')+rAll();
   var gid = curGid(); var g = gid ? S.groups[gid] : null;
@@ -2546,6 +2563,7 @@ function tResults(){
   if(mode==='intern') return head('Результаты', esc(g.name)+' · карта стажёра', right+'</div>')+rIntern(gid);
   if(mode==='att') return head('Результаты', esc(g.name)+' · присутствие на стажировке', right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-track-all">Все группы направления</button><button class="btn" type="button" data-act="copy-fin" title="Стажёры со статусом «Прошёл фин.тест» или «Прошёл успешно»">Скопировать: прошли фин. тест</button></div>')+rAtt(gid);
   if(mode==='hw') return head('Результаты', (S.ui.hwAll?'Все группы направления':esc(g.name))+' · домашние задания', right+'<button class="btn" type="button" data-act="xl-hw">Выгрузить в Excel</button></div>')+rHw(gid);
+  if(mode==='pc') return head('Результаты', esc(g.name)+' · компьютер, скорость печати и интернет', right+'<button class="btn" type="button" data-act="xl-pc">Выгрузить в Excel</button></div>')+rPc(gid);
   if(mode==='surveys') return head('Результаты', esc(g.name)+' · опросы', right+'<button class="btn" type="button" data-act="xl-surveys">Выгрузить в Excel</button></div>')+rSurveys(gid);
   return head('Результаты', esc(g.name)+(g.trainer?' · тренер '+esc(g.trainer):''), right+'<button class="btn primary" type="button" data-act="xl-track">Выгрузить стажировку</button><button class="btn" type="button" data-act="xl-group">Подробный Excel</button></div>')+rGroup(gid);
 }
@@ -3722,7 +3740,7 @@ var A = {
   'kb-slide': function(el){ var d = el.dataset.d, n = Number(el.dataset.n)||1; if(!deck(d)) return; S.view='pres'; S.ui.freeDeck = d; S.ui.slide = n; S.ui.unsynced = true; render(); scrollStart(); },
   'app-reload': function(){ if(PBUSY || pendHas()){ flushProgress(); toast('Сохраняем ответы… нажмите ещё раз через пару секунд.'); return; } location.reload(); },
   nav: function(el){ if(el.dataset.v==='t-settings')S.ui.planEdit=false; S.view = el.dataset.v; S.ui.modal=null; if(S.view==='pres'){ S.ui.unsynced=false; S.ui.freeDeck=null; S.ui.slide=1; presencePing(); } render(); scrollStart(); },
-  logout: function(){ pendStore(); PEND = {iid:null, p:{}}; closePlayer(); S.role=null; S.iid=null; S.ui={dayOpen:{}, edOpen:{}}; S.form={}; if(sb) sb.auth.signOut(); CACHE={}; LST.forEach(function(l){ l.fire(); }); render(); },
+  logout: function(){ tpReset(); NET = {ph:'idle'}; S.ui.apQ = null; pendStore(); PEND = {iid:null, p:{}}; closePlayer(); S.role=null; S.iid=null; S.ui={dayOpen:{}, edOpen:{}}; S.form={}; if(sb) sb.auth.signOut(); CACHE={}; LST.forEach(function(l){ l.fire(); }); render(); },
   'as-trainer': function(){ if(!S.canEdit) return; S.ui.trainerForm = true; S.ui.trErr = null; render(); setTimeout(function(){ var n = document.getElementById('tr-login'); if(n) n.focus(); }, 0); },
   'intern-suspend': function(el){
     var id = el.dataset.id; var on = el.dataset.on==='1'; var it = S.interns[id];
@@ -3924,6 +3942,10 @@ var A = {
     var txt = 'Прошли финальное тестирование\n'+ls.map(function(i, k){ return (k+1)+') '+String(i.name).replace(/\s+/g,' ').trim(); }).join('\n');
     var fb = function(){ var ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); toast(ok ? 'Скопировано: '+ls.length+' чел.' : 'Не удалось скопировать'); };
     try{ navigator.clipboard.writeText(txt).then(function(){ toast('Скопировано: '+ls.length+' чел.'); }, fb); }catch(e){ fb(); } },
+  'xl-pc': function(){ var gid = curGid(), g = S.groups[gid]; xlSave('Рабочее место — '+(g?g.name:''), pcSheets(gid)); },
+  'tp-start': function(){ tpStart(); }, 'tp-stop': function(){ tpReset(); render(); }, 'net-start': function(){ netRun(); },
+  'net-man': function(){ var n = function(k){ return Number(String(f(k)).replace(',','.')); }; var d = n('nm-dn'), u = n('nm-up'); if(!(d>0 && u>0 && d<10001 && u<10001)){ toast('Впишите скорость загрузки и выгрузки в Мбит/с'); return; }
+    netSave({dn:Math.round(d*10)/10, up:Math.round(u*10)/10, ping:null, man:true}); NET = {ph:'done'}; delete S.form['nm-dn']; delete S.form['nm-up']; render(); toast('Сохранено'); },
   'xl-hw': function(){ var gid = curGid(); var g = S.groups[gid]; var ft = hwTests().filter(function(t){ return t.test===S.ui.hwT && t.fin; })[0]; xlSave((ft?'Финальный тест — ':'Домашние задания — ')+(S.ui.hwAll?dirName(activeDir()):(g?g.name:'')), hwSheets(gid)); },
   'hw-all': function(el){ S.ui.hwAll = el.dataset.v==='1'; render(); },
   'xl-surveys': function(){ var gid = curGid(); var g = S.groups[gid]; xlSave('Опросы — '+(g?g.name:'все группы'), surveySheets(gid)); },
@@ -4040,6 +4062,7 @@ function replaceSlideImage(i, file){
 }
 
 var CHANGE = {
+  'ap-q': function(el){ (S.ui.apQ = S.ui.apQ || {})[el.dataset.q] = Number(el.value); },
   'hw-t': function(el){ S.ui.hwT = el.value; render(); },
   'h-gid': function(el){ S.ui.hGid = el.value; render(); },
   'p-dir': function(el){ S.ui.flowOpen=false; S.ui.streamFilter='all'; S.ui.pDir = el.value; render(); },
@@ -4369,7 +4392,7 @@ function doLogin(){
 function doApply(){
   var nm = String(f('ap-name')).trim(); var lg = String(S.form['ap-login']!=null?S.form['ap-login']:makeLogin(nm)).trim().toLowerCase();
   var pw = String(f('ap-pw')); var pw2 = String(f('ap-pw2')); var contact = String(f('ap-contact')).trim(); var note = String(f('ap-note')).trim();
-  S.ui.apErr = nm.split(/\s+/).length < 2 ? 'Укажите фамилию и имя.' : (!/^[a-z0-9._-]{3,}$/.test(lg) ? 'Логин — от 3 символов: латинские буквы, цифры, точка, дефис.' : (pw.length < 6 ? 'Пароль — не короче 6 символов.' : (pw !== pw2 ? 'Пароли не совпадают.' : (!contact ? 'Укажите телефон или Telegram, чтобы тренер мог связаться.' : null))));
+  S.ui.apErr = nm.split(/\s+/).length < 2 ? 'Укажите фамилию и имя.' : (!/^[a-z0-9._-]{3,}$/.test(lg) ? 'Логин — от 3 символов: латинские буквы, цифры, точка, дефис.' : (pw.length < 6 ? 'Пароль — не короче 6 символов.' : (pw !== pw2 ? 'Пароли не совпадают.' : (!contact ? 'Укажите телефон или Telegram, чтобы тренер мог связаться.' : (pcQuizLeft() ? 'Ответьте на вопросы о работе с компьютером. Осталось: '+pcQuizLeft()+'.' : null)))));
   if(S.ui.apErr){ render(); return; }
   S.ui.busy = true; render();
   sb.auth.signUp({email: emailOf(lg), password: pw}).then(function(r){
@@ -4377,11 +4400,11 @@ function doApply(){
     var u = r.data && r.data.user;
     if(!u || (u.identities && u.identities.length===0)) throw {message:'Логин «'+lg+'» уже занят.'};
     if(!r.data.session) throw {message:'Заявку не удалось завершить: в Supabase включено подтверждение почты. Сообщите тренеру.'};
-    var doc = {name:nm, login:lg, contact:contact.slice(0,100), note:note.slice(0,300), status:'pending', at:Date.now()};
+    var doc = {name:nm, login:lg, contact:contact.slice(0,100), note:note.slice(0,300), status:'pending', at:Date.now(), qz:pcQuizRes()};
     return sb.from('docs').insert({path:'requests/'+u.id, data:doc}).then(function(res){
       if(res.error){ sb.auth.signOut(); throw {message: /row-level|policy/i.test(res.error.message||'') ? 'Подача заявок сейчас отключена. Обратитесь к тренеру.' : 'Не удалось отправить заявку: '+res.error.message}; }
       S.uid = u.id; setLocal('requests/'+u.id, doc);
-      S.ui.busy = false; S.ui.applyForm = false; S.role = 'applicant'; ['ap-pw','ap-pw2','ap-name','ap-login','ap-contact','ap-note'].forEach(function(k){ delete S.form[k]; }); render();
+      S.ui.busy = false; S.ui.applyForm = false; S.ui.apQ = null; S.role = 'applicant'; ['ap-pw','ap-pw2','ap-name','ap-login','ap-contact','ap-note'].forEach(function(k){ delete S.form[k]; }); render();
     });
   }).catch(function(e){ S.ui.busy = false; S.ui.apErr = (e && e.message) || 'Не удалось отправить заявку.'; render(); });
 }
@@ -4477,6 +4500,146 @@ if(!window.supabase || !CFG.url || !CFG.anonKey || /ВСТАВЬТЕ|XXXX/.test(
    защита от списывания, допуск к финальному тесту по среднему % ДЗ.
    Тест считается «экзаменом», если у него есть вопросы с полем type ('open' | 'dialog' | 'closed') или флаг exam.
    Обычные тесты работают как раньше. */
+/* ================= Рабочее место: вопросы в заявке, скорость печати, скорость интернета =================
+   Нормы и оценки видит только тренер: на регистрацию и допуск результаты не влияют. */
+var PC_MIN = {cpm:200, net:40};
+var PCQ = [
+  {q:'Что делают сочетания клавиш Ctrl+C и Ctrl+V?', o:['Отменяют и повторяют действие','Копируют и вставляют','Сохраняют и печатают файл'], c:1},
+  {q:'Как быстро переключиться между открытыми окнами?', o:['Alt+Tab','Ctrl+S','F5'], c:0},
+  {q:'Как сменить язык ввода (раскладку) в Windows?', o:['Ctrl+Z','Alt+F4','Alt+Shift или Win+Пробел'], c:2},
+  {q:'Как найти слово на странице сайта?', o:['Ctrl+P','Ctrl+F','Ctrl+N'], c:1},
+  {q:'Как сделать снимок части экрана в Windows?', o:['Win+Shift+S','Ctrl+A','Alt+F4'], c:0}
+];
+function pcQuizForm(){ var a = S.ui.apQ || {};
+  return '<div class="stack" style="gap:10px"><b>Пара вопросов о работе с компьютером</b><span class="small muted">Если не знаете ответа, так и отметьте: это поможет тренеру подсказать.</span>'+
+    PCQ.map(function(q, i){ return '<fieldset class="pcq"><legend>'+(i+1)+'. '+esc(q.q)+'</legend>'+q.o.concat(['Не знаю']).map(function(o, k){ return '<label><input type="radio" id="apq'+i+'-'+k+'" name="apq'+i+'" value="'+k+'" data-act-change="ap-q" data-q="'+i+'"'+(a[i]===k?' checked':'')+'>'+esc(o)+'</label>'; }).join('')+'</fieldset>'; }).join('')+'</div>'; }
+function pcQuizLeft(){ var a = S.ui.apQ || {}; return PCQ.filter(function(q, i){ return a[i]==null; }).length; }
+function pcQuizRes(){ var a = S.ui.apQ || {}, w = []; PCQ.forEach(function(q, i){ if(a[i]!==q.c) w.push({q:q.q, a:q.o[a[i]]||'Не знаю'}); }); return {s:PCQ.length-w.length, n:PCQ.length, w:w}; }
+function pcQuizNote(z){ if(!z || !z.n) return ''; var w = z.w||[];
+  return '<span class="small">Работа с компьютером: <b style="color:'+(z.s*2 < z.n+1?'var(--danger)':'var(--ok-ink)')+'">'+esc(z.s)+' из '+esc(z.n)+'</b></span>'+
+    (w.length ? '<details class="small"><summary class="muted" style="cursor:pointer">Где ошибся · '+w.length+'</summary><ul style="margin:6px 0 0;padding-left:18px">'+w.map(function(x){ return '<li>'+esc(x.q)+' <span class="muted">— '+esc(x.a)+'</span></li>'; }).join('')+'</ul></details>' : ''); }
+function pcQuizOf(iid){ var r = (S.requests||{})[iid]; return (r && r.qz) || null; }
+function pcMob(){ return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent||''); }
+function pcNum(v){ return v==null ? '—' : String(v).replace('.',','); }
+
+/* ---- скорость печати ---- */
+var TP_SEC = 60, TP = {ph:'idle'};
+var TP_TXT = ['Клиент ответил на звонок и подтвердил дату рождения.','Договорились об оплате завтра до шести часов вечера.','Напомнил условия договора и срок ближайшего платежа.','Клиент попросил перезвонить после работы.','Отправил сообщение с номером договора и способами оплаты.','Проверил карточку клиента и обновил контактные данные.','Клиент сообщил, что оплатил займ, и прислал чек.','Поставил задачу перезвонить во вторник утром.','Объяснил, как войти в личный кабинет и нажать кнопку оплаты.','Клиент уточнил сумму долга и попросил подробный расчет.','Записал итог разговора в комментарий к сделке.','Абонент временно недоступен, повторный звонок через два часа.','Номер принадлежит другому человеку, контакт отмечен неверным.','Клиент согласился на новый график и поблагодарил за помощь.'];
+function tpReset(){ if(TP.tm) clearInterval(TP.tm); TP = {ph:'idle'}; }
+function tpText(){ var a = TP_TXT.slice(); for(var i=a.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a.join(' ').concat(' ', a.slice(0,6).join(' ')); }
+function tpStart(){ tpReset(); TP = {ph:'run', txt:tpText(), pos:0, err:0, bad:false, t0:0, last:''}; render(); var n = document.getElementById('tp-in'); if(n) n.focus(); }
+function tpHtml(){ var c = TP.txt.charAt(TP.pos); return '<i>'+esc(TP.txt.slice(0, TP.pos))+'</i><b'+(TP.bad?' class="er"':'')+' id="tp-cur">'+esc(c)+'</b>'+esc(TP.txt.slice(TP.pos+1)); }
+function tpDraw(){ var b = document.getElementById('tp-text'); if(!b) return; b.innerHTML = tpHtml(); tpStat(); }
+function tpScroll(){ var b = document.getElementById('tp-text'), c = document.getElementById('tp-cur'); if(b && c) b.scrollTop = Math.max(0, c.offsetTop - 52); }
+function tpStat(){ tpScroll(); var s = document.getElementById('tp-stat'); if(!s) return; var el = TP.t0 ? (Date.now()-TP.t0)/1000 : 0; s.textContent = TP.lat ? 'Включена английская раскладка — переключитесь на русскую' : (TP.t0 ? 'Осталось '+Math.max(0, Math.ceil(TP_SEC-el))+' с · ошибок: '+TP.err : 'Время пойдёт с первой буквы'); }
+function tpKey(ch){
+  var want = TP.txt.charAt(TP.pos);
+  if(/[a-z]/i.test(ch)){ TP.lat = true; return; }
+  TP.lat = false;
+  if(ch===want || (ch==='ё' && want==='е') || (ch==='\u00a0' && want===' ')){ if(!TP.t0){ TP.t0 = Date.now(); TP.tm = setInterval(function(){ if(!document.getElementById('tp-in')){ tpReset(); return; } if(Date.now()-TP.t0 >= TP_SEC*1000) tpEnd(); else tpStat(); }, 200); } TP.pos++; TP.bad = false; if(TP.pos >= TP.txt.length) tpEnd(); }
+  else if(TP.t0){ TP.err++; TP.bad = true; } else TP.bad = true;
+}
+document.addEventListener('input', function(e){
+  var el = e.target; if(!el || el.id!=='tp-in') return; if(TP.ph!=='run'){ el.value = ''; return; }
+  var v = el.value, add = v.indexOf(TP.last)===0 ? v.slice(TP.last.length) : (v.length > TP.last.length ? v.slice(TP.last.length) : '');
+  if(/paste|drop/i.test(e.inputType||'') || add.length > (pcMob()?25:3)) add = '';
+  for(var i=0;i<add.length && TP.ph==='run';i++) tpKey(add.charAt(i));
+  if(pcMob() || e.isComposing) TP.last = v; else { el.value = ''; TP.last = ''; }
+  if(TP.ph==='run') tpDraw();
+});
+['paste','drop'].forEach(function(t){ document.addEventListener(t, function(e){ if(e.target && e.target.id==='tp-in') e.preventDefault(); }, true); });
+function tpEnd(){
+  if(TP.ph!=='run') return; clearInterval(TP.tm); var sec = Math.max(1, Math.min(TP_SEC, (Date.now()-TP.t0)/1000));
+  var cpm = Math.round(TP.pos/sec*60), er = Math.round(TP.err/Math.max(1, TP.pos+TP.err)*100); var ok = TP.pos >= 20 && er <= 30;
+  TP = {ph:'done', cpm:cpm, er:er, ok:ok};
+  if(ok){ var old = (P().pc||{}).typ || {}; var x = {n:(old.n||0)+1, last:cpm}; if(!(old.cpm >= cpm)){ x.cpm = cpm; x.err = er; x.at = Date.now(); x.mob = pcMob(); } saveProgress({pc:{typ:x}}); }
+  render();
+}
+
+/* ---- скорость интернета: открытые серверы Cloudflare, 4 потока, разгон не учитывается ---- */
+var NET_URL = 'https://speed.cloudflare.com', NET = {ph:'idle'}, NET_MS = 8000, NET_WARM = 1500;
+function netShow(k, v){ NET[k] = v; var n = document.getElementById('net-'+k); if(n) n.textContent = pcNum(v); }
+function netRound(v){ return v >= 100 ? Math.round(v) : Math.round(v*10)/10; }
+function netSave(x){ x.at = Date.now(); x.n = (((P().pc||{}).net||{}).n||0)+1; x.mob = pcMob(); if(!x.man) x.man = false; saveProgress({pc:{net:x}}); }
+async function netPing(){ var a = []; for(var i=0;i<7;i++){ var t = performance.now(); var r = await fetch(NET_URL+'/__down?bytes=0&r='+Math.random(), {cache:'no-store', signal:AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined}); if(!r.ok) throw new Error('HTTP '+r.status); await r.arrayBuffer(); if(i) a.push(performance.now()-t); } a.sort(function(x,y){ return x-y; }); return Math.round(a[Math.floor(a.length/2)]); }
+async function netDown(){
+  var ac = new AbortController(), t0 = performance.now(), got = 0, all = 0, bad = null;
+  var now = function(){ return performance.now()-t0; };
+  var work = async function(){ while(!ac.signal.aborted){ var r = await fetch(NET_URL+'/__down?bytes=25000000&r='+Math.random(), {cache:'no-store', signal:ac.signal}); if(!r.ok) throw new Error('HTTP '+r.status); var rd = r.body.getReader(); for(;;){ var c = await rd.read(); if(c.done) break; all += c.value.length; if(now() >= NET_WARM) got += c.value.length; } } };
+  var tm = setInterval(function(){ if(now() > NET_WARM+300) netShow('dn', netRound(got*8/(now()-NET_WARM)/1000)); if(all > 3e8 && now() > NET_WARM+1000) ac.abort(); }, 250);
+  var stop = setTimeout(function(){ ac.abort(); }, NET_MS), end = 0;
+  ac.signal.addEventListener('abort', function(){ end = now(); });
+  await Promise.all([0,1,2,3].map(function(){ return work().catch(function(e){ if(!ac.signal.aborted) bad = e; }); }));
+  clearInterval(tm); clearTimeout(stop); end = end || now();
+  if(!got || end <= NET_WARM) throw bad || new Error('нет данных');
+  var v = netRound(got*8/(end-NET_WARM)/1000); if(v < 0.3) throw new Error('обрыв'); return v; /* соединение режут — это не скорость интернета */
+}
+async function netUp(){
+  var seed = new Uint8Array(65536); crypto.getRandomValues(seed); var blob = function(kb){ var p = []; for(var i=0;i<kb/64;i++) p.push(seed); return new Blob(p); };
+  var ac = new AbortController(), t0 = performance.now(), done = [], bad = null; var now = function(){ return performance.now()-t0; };
+  var rate = function(to){ var b = 0; done.forEach(function(d){ var o = Math.min(d.e, to)-Math.max(d.s, NET_WARM); if(o > 0) b += d.b*o/(d.e-d.s); }); return b*8/(to-NET_WARM)/1000; };
+  var work = async function(){ var kb = 128; while(now() < NET_MS && !ac.signal.aborted){ var s = now(), bl = blob(kb); var r = await fetch(NET_URL+'/__up?r='+Math.random(), {method:'POST', body:bl, cache:'no-store', signal:ac.signal}); if(!r.ok) throw new Error('HTTP '+r.status); await r.text(); var e = now(); done.push({s:s, e:e, b:bl.size}); if(e-s < 500 && kb < 8192) kb *= 2; } };
+  var tm = setInterval(function(){ var l = done.reduce(function(m,d){ return Math.max(m, d.e); }, 0); if(l > NET_WARM+500) netShow('up', netRound(rate(Math.min(l, NET_MS)))); }, 300);
+  var stop = setTimeout(function(){ ac.abort(); }, NET_MS+8000);
+  await Promise.all([0,1,2,3].map(function(){ return work().catch(function(e){ bad = e; }); }));
+  clearInterval(tm); clearTimeout(stop);
+  var last = done.reduce(function(m,d){ return Math.max(m, d.e); }, 0), v = last > NET_WARM ? rate(Math.min(last, NET_MS)) : 0;
+  if(!(v >= 0.3)) throw bad || new Error('нет данных');
+  return netRound(v);
+}
+async function netRun(){
+  if(NET.ph==='run') return; NET = {ph:'run', st:'Проверяем отклик…', ping:null, dn:null, up:null}; render();
+  var st = function(t){ NET.st = t; var n = document.getElementById('net-st'); if(n) n.textContent = t; };
+  try{
+    netShow('ping', await netPing()); st('Измеряем загрузку…'); netShow('dn', await netDown()); st('Измеряем выгрузку…'); netShow('up', await netUp());
+    netSave({dn:NET.dn, up:NET.up, ping:NET.ping}); NET.ph = 'done';
+  }catch(e){ NET = {ph:'err'}; try{ console.warn('net', e && e.message); }catch(x){} }
+  render();
+}
+
+/* ---- стажёр ---- */
+function vPc(){
+  var pc = P().pc||{}, t = pc.typ, n = pc.net, h = '';
+  h += head('Рабочее место','Две короткие проверки: печать и интернет. На допуск не влияют, но помогут тренеру подготовить вас к линии');
+  h += '<section class="card" style="gap:14px;margin-bottom:16px" aria-labelledby="h-tp"><div class="row between"><h2 id="h-tp">Скорость печати</h2>'+(t&&t.cpm!=null?'<span class="chip ok">Лучший: '+esc(t.cpm)+' зн/мин</span>':'<span class="chip">Не пройдено</span>')+'</div>';
+  if(TP.ph==='run') h += '<div class="tpbox"><div class="tptext" id="tp-text" aria-hidden="true">'+tpHtml()+'</div><input id="tp-in" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Печатайте текст: '+esc(TP.txt.slice(0,160))+'" value="'+esc(TP.last)+'"></div><div class="row between"><span id="tp-stat" class="num" role="status">Время пойдёт с первой буквы</span><span class="row"><button class="btn sm" type="button" data-act="tp-start">Начать заново</button><button class="btn sm" type="button" data-act="tp-stop">Отменить</button></span></div>';
+  else { if(TP.ph==='done') h += TP.ok ? '<div class="pcnums" role="status"><div><span class="small muted">Скорость</span><b>'+TP.cpm+'</b><span class="small muted">знаков в минуту</span></div><div><span class="small muted">Ошибки</span><b>'+TP.er+'%</b><span class="small muted">от всех нажатий</span></div></div>' : '<p style="margin:0" role="status">Слишком мало текста или много ошибок, результат не сохранён. Попробуйте ещё раз, спокойнее.</p>';
+    h += '<p class="muted" style="margin:0">Одна минута. Включите русскую раскладку и печатайте текст как есть, с большими буквами и точками. Если ошиблись, просто нажмите верную клавишу. Сохранится лучший результат.</p>'+(pcMob()?'<p class="small" style="margin:0"><b>Вы с телефона.</b> Пройдите проверку на компьютере, на котором будете работать.</p>':'')+'<button class="btn primary" type="button" data-act="tp-start" style="align-self:flex-start">'+(t?'Пройти ещё раз':'Начать')+'</button>'; }
+  h += '</section><section class="card" style="gap:14px" aria-labelledby="h-net"><div class="row between"><h2 id="h-net">Скорость интернета</h2>'+(n?'<span class="chip ok">Проверено '+esc(fmtTime(n.at))+'</span>':'<span class="chip">Не пройдено</span>')+'</div>';
+  var show = NET.ph==='run' ? NET : n;
+  if(show && NET.ph!=='err') h += '<div class="pcnums"><div><span class="small muted">Загрузка</span><b id="net-dn">'+pcNum(show.dn)+'</b><span class="small muted">Мбит/с</span></div><div><span class="small muted">Выгрузка</span><b id="net-up">'+pcNum(show.up)+'</b><span class="small muted">Мбит/с</span></div><div><span class="small muted">Отклик</span><b id="net-ping">'+pcNum(show.ping)+'</b><span class="small muted">мс</span></div></div>';
+  if(NET.ph==='run') h += '<span id="net-st" role="status">'+esc(NET.st)+'</span><span class="small muted">Около 20 секунд. Не закрывайте страницу.</span>';
+  else {
+    var man = '<div class="row" style="align-items:flex-end"><label class="field" style="width:150px">Загрузка, Мбит/с<input id="nm-dn" data-keep inputmode="decimal" value="'+esc(f('nm-dn'))+'"></label><label class="field" style="width:150px">Выгрузка, Мбит/с<input id="nm-up" data-keep inputmode="decimal" value="'+esc(f('nm-up'))+'"></label><button class="btn" type="button" data-act="net-man">Сохранить</button></div>';
+    var link = '<a href="https://www.speedtest.net/ru" target="_blank" rel="noopener">speedtest.net</a>';
+    if(NET.ph==='err') h += '<div class="stack" style="gap:10px" role="alert"><p style="margin:0"><b>Измерить не получилось.</b> Попробуйте ещё раз. В некоторых сетях, например у российских провайдеров, сервер проверки недоступен. Тогда проверьте скорость на '+link+' и впишите результат.</p>'+man+'</div>';
+    h += '<p class="muted" style="margin:0">Проверяйте на рабочем компьютере и в той сети, с которой будете работать. Закройте видеозвонок и загрузки. Проверка может израсходовать несколько сотен мегабайт, поэтому не запускайте её с мобильного трафика.</p><button class="btn primary" type="button" data-act="net-start" style="align-self:flex-start">'+(n?'Проверить ещё раз':'Проверить интернет')+'</button>';
+    if(n && NET.ph!=='err') h += '<details'+(S.form['nm-dn']||S.form['nm-up']?' open':'')+'><summary class="small muted" style="cursor:pointer">Скорость сильно отличается от обычной?</summary><div class="stack" style="gap:10px;margin-top:10px"><span class="small">Проверьте её на '+link+' и впишите результат.</span>'+man+'</div></details>'; }
+  return h+'</section>';
+}
+function pcBanner(){ var pc = P().pc||{}, m = me(); if(!m || grpFinished(m.groupId) || (pc.typ && pc.net)) return '';
+  return '<section class="card" style="margin-bottom:16px;flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap" aria-label="Проверка рабочего места"><div class="stack" style="gap:2px;flex:1 1 260px"><b>Проверьте рабочее место</b><span class="small muted">Осталось: '+[pc.typ?'':'скорость печати', pc.net?'':'скорость интернета'].filter(Boolean).join(' и ')+'. Займёт пару минут.</span></div><button class="btn primary" type="button" data-act="nav" data-v="pc">Перейти</button></section>'; }
+
+/* ---- тренер ---- */
+function pcLow(v, min){ return v!=null && v < min; }
+function pcVal(v, min, unit){ return v==null ? '<span class="muted">—</span>' : '<b style="color:'+(pcLow(v,min)?'var(--danger)':'var(--ok-ink)')+'">'+pcNum(v)+'</b>'+(unit?' <span class="small muted">'+unit+'</span>':''); }
+function pcCard(iid){ var pc = P(iid).pc||{}, t = pc.typ, n = pc.net, z = pcQuizOf(iid);
+  return '<section class="card" style="gap:8px"><h2 style="font-size:17px">Рабочее место</h2>'+
+    '<div class="row between"><span class="muted">Печать</span><span>'+(t?pcVal(t.cpm, PC_MIN.cpm, 'зн/мин')+' <span class="small muted">· ошибок '+esc(t.err)+'%</span>'+(t.mob?' <span class="chip warn">с телефона</span>':''):'<span class="muted">не проходил</span>')+'</span></div>'+
+    '<div class="row between"><span class="muted">Интернет</span><span>'+(n?pcVal(n.dn, PC_MIN.net)+' / '+pcVal(n.up, PC_MIN.net, 'Мбит/с')+(n.man?' <span class="chip warn">вписал сам</span>':'')+(n.mob?' <span class="chip warn">с телефона</span>':''):'<span class="muted">не проходил</span>')+'</span></div>'+
+    (z?pcQuizNote(z):'<div class="row between"><span class="muted">Работа с компьютером</span><span class="muted">вопросов не было</span></div>')+
+    '<span class="small muted">Норма: '+PC_MIN.cpm+' зн/мин, '+PC_MIN.net+' Мбит/с в обе стороны</span></section>'; }
+function rPc(gid){ var l = rList(gid), R = l.map(function(i){ var pc = P(i.id).pc||{}; return {i:i, t:pc.typ, n:pc.net, z:pcQuizOf(i.id)}; });
+  var c = function(fn){ return R.filter(fn).length; }, k = function(t, v, s){ return '<div class="kpi"><span class="small muted">'+t+'</span><span class="v num">'+v+'</span><span class="small muted">'+s+'</span></div>'; };
+  var pt = c(function(x){ return x.t; }), pn = c(function(x){ return x.n; });
+  return '<div class="kpi4" style="margin-bottom:16px">'+k('Прошли обе проверки', c(function(x){ return x.t && x.n; })+' / '+R.length, 'стажёров')+k('Печатают медленнее нормы', c(function(x){ return x.t && pcLow(x.t.cpm, PC_MIN.cpm); }), 'из '+pt+' · норма '+PC_MIN.cpm+' зн/мин')+k('Интернет ниже нормы', c(function(x){ return x.n && (pcLow(x.n.dn, PC_MIN.net)||pcLow(x.n.up, PC_MIN.net)); }), 'из '+pn+' · норма '+PC_MIN.net+' Мбит/с')+k('Слабо знают компьютер', c(function(x){ return x.z && x.z.s*2 < x.z.n+1; }), 'меньше 3 верных ответов')+'</div>'+
+  '<section class="card" aria-labelledby="h-rpc"><div class="stack" style="gap:4px"><h2 id="h-rpc">Проверка рабочего места</h2><span class="small muted">Красным отмечено ниже нормы. Стажёр видит только свои цифры, без нормы и оценки.</span></div><div class="table-wrap"><table><thead><tr><th>Стажёр</th><th>Компьютер</th><th>Печать, зн/мин</th><th>Ошибки</th><th>Загрузка</th><th>Выгрузка</th><th>Отклик</th><th>Отметки</th></tr></thead><tbody>'+
+  R.map(function(x){ var t = x.t, n = x.n, z = x.z, no = '<span class="small muted">не проходил</span>', m = []; if((t&&t.mob)||(n&&n.mob)) m.push('с телефона'); if(n&&n.man) m.push('интернет вписал сам');
+    return '<tr style="border-top:1px solid var(--line2)'+(rankOut(x.i)?';opacity:.6':'')+'"><td><button class="linkbtn" type="button" data-act="card-open" data-id="'+esc(x.i.id)+'">'+esc(x.i.name)+'</button>'+outChips(x.i)+'</td><td class="num"'+(z&&z.w&&z.w.length?' title="'+esc(z.w.map(function(w){ return w.q+' — '+w.a; }).join('\n'))+'"':'')+'>'+(z?'<b style="color:'+(z.s*2<z.n+1?'var(--danger)':'var(--ok-ink)')+'">'+esc(z.s)+' из '+esc(z.n)+'</b>':'<span class="muted">—</span>')+'</td><td class="num">'+(t?pcVal(t.cpm, PC_MIN.cpm):no)+'</td><td class="num">'+(t?esc(t.err)+'%':'—')+'</td><td class="num">'+(n?pcVal(n.dn, PC_MIN.net):no)+'</td><td class="num">'+(n?pcVal(n.up, PC_MIN.net):'—')+'</td><td class="num">'+(n&&n.ping!=null?esc(n.ping)+' мс':'—')+'</td><td class="small muted">'+esc(m.join(', '))+'</td></tr>'; }).join('')+'</tbody></table></div></section>'; }
+function pcSheets(gid){ var v = function(x){ return x==null?'':x; }; var rows = [['Стажёр','Компьютер, верных','Компьютер, вопросов','Где ошибся','Печать, зн/мин','Норма печати','Ошибки печати, %','Загрузка, Мбит/с','Выгрузка, Мбит/с','Норма интернета','Отклик, мс','Печать в норме','Интернет в норме','Отметки']];
+  rList(gid).forEach(function(i){ var pc = P(i.id).pc||{}, t = pc.typ||{}, n = pc.net||{}, z = pcQuizOf(i.id)||{};
+    rows.push([i.name, v(z.s), v(z.n), (z.w||[]).map(function(w){ return w.q+' — '+w.a; }).join('; '), v(t.cpm), PC_MIN.cpm, v(t.err), v(n.dn), v(n.up), PC_MIN.net, v(n.ping), t.cpm==null?'не проходил':yesNo(t.cpm>=PC_MIN.cpm), n.dn==null?'не проходил':yesNo(n.dn>=PC_MIN.net && n.up>=PC_MIN.net), [(t.mob||n.mob)?'с телефона':'', n.man?'интернет вписал сам':''].filter(Boolean).join(', ')]); });
+  return [{name:'Рабочее место', rows:rows, filter:1, std:true, cols:[30,12,12,50,12,10,12,12,12,12,10,14,14,24]}]; }
 (function(){
 'use strict';
 var ORIG_PANEL = testPanel, ORIG_RINTERN = rIntern, ORIG_TRESULTS = tResults;
@@ -4943,9 +5106,9 @@ function gateNow(iid){ iid = iid || S.iid; if(S.role!=='intern' || !S.interns[ii
   for(var i=0;i<gs.length;i++){ var x = gs[i]; if(!dayItemsOpenAll(x.d, iid)) continue; var st = gateSteps(x.d, iid); var cur = st.filter(function(s){ return !s.ok; })[0]; if(cur) return {di:x.di, d:x.d, steps:st, cur:cur}; }
   return null; }
 var ORIG_TABHIDDEN = tabHidden;
-tabHidden = function(k){ if(ORIG_TABHIDDEN(k)) return true; if(S.role!=='intern' || k==='home') return false; if(['plan','pres','kb','crit','tests'].indexOf(k) >= 0) return false; /* учебные материалы открыты всегда */ var g = gateNow(); if(!g) return false; /* открыт текущий шаг и уже пройденные (например, презентация во время ДЗ) */ return !g.steps.some(function(s){ return (s.ok || s===g.cur) && s.view===k; }); };
+tabHidden = function(k){ if(ORIG_TABHIDDEN(k)) return true; if(S.role!=='intern' || k==='home') return false; if(['plan','pres','kb','crit','tests','pc'].indexOf(k) >= 0) return false; /* учебные материалы открыты всегда */ var g = gateNow(); if(!g) return false; /* открыт текущий шаг и уже пройденные (например, презентация во время ДЗ) */ return !g.steps.some(function(s){ return (s.ok || s===g.cur) && s.view===k; }); };
 var ORIG_VHOME = vHome;
-vHome = function(){ var g = gateNow(); if(!g) return ORIG_VHOME();
+vHome = function(){ var g = gateNow(); if(!g) return pcBanner()+ORIG_VHOME();
   var m = me();
   return head('Завершение дня '+(g.di+1), 'Чтобы открыть кабинет полностью, пройдите шаги по порядку')+
     '<section class="card" style="gap:14px" aria-labelledby="h-gate"><h2 id="h-gate">'+esc(firstName(m.name))+', день '+(g.di+1)+' «'+esc(g.d.title||'')+'» закончен</h2>'+
